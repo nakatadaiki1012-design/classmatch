@@ -247,6 +247,7 @@ main{padding:6px 6px 32px;}
 .mdEv{grid-row:span 2;font-weight:800;font-size:13px;color:#475569;align-self:center;white-space:nowrap;}
 .mdMain{font-size:16px;font-weight:900;line-height:1.3;}
 .mdMain b{font-size:19px;color:#b45309;}
+.mdRank{color:#1d4ed8;}
 .mdSub{font-size:12px;color:#475569;font-weight:600;line-height:1.35;}
 .mdRow.k-call{background:#fff7ed;border-color:#f59e0b;animation:callPulse 1.2s ease-in-out infinite;}
 .mdRow.k-call .mdMain{color:#c2410c;}
@@ -305,6 +306,41 @@ body.fz-l .teamBox .tbText{font-size:20px;}
 .ns .stTag{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:800;}
 .autoNote{font-size:13px;color:var(--muted);margin:-2px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .autoNote button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit;}
+/* 2種目を並べる */
+#panes.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;}
+#panes.two .card{margin-bottom:0;min-width:0;}
+#panes.two .sectionHead h2{font-size:20px;}
+.setNote{font-size:11px;color:var(--muted);}
+.iconBtn.wide{width:auto;padding:0 12px;font-size:13px;font-weight:700;}
+/* 自動切替の残り時間 */
+#rotBar{position:relative;height:22px;margin:-2px 0 6px;display:flex;align-items:center;gap:6px;}
+#rotBar.hidden{display:none;}
+#rotFill{flex:1;height:4px;border-radius:2px;background:#e2e8f0;overflow:hidden;position:relative;}
+#rotFill::after{content:"";position:absolute;inset:0;width:var(--p,0%);background:#2563eb;transition:width .9s linear;}
+#rotBar.paused #rotFill::after{background:#94a3b8;}
+#rotPause{border:1px solid var(--border);background:#fff;border-radius:6px;font-size:12px;padding:1px 8px;cursor:pointer;}
+.tabBtn.active2{background:#334155;color:#fff;border-color:#334155;}
+/* リーグ戦 */
+.lgStand{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:8px;}
+.lgStand th{font-size:11px;color:var(--muted);font-weight:700;padding:3px 4px;border-bottom:1.5px solid var(--border);text-align:center;}
+.lgStand td{padding:6px 4px;border-bottom:1px solid #eef2f7;text-align:center;font-variant-numeric:tabular-nums;}
+.lgStand td.nm{text-align:left;font-weight:800;white-space:nowrap;}
+.lgStand td.pt{font-weight:900;color:#1d4ed8;font-size:17px;}
+.lgStand td.rk{font-weight:900;color:var(--navy);width:2em;}
+.lgStand tr.r1 td.rk{color:#b45309;}
+.lgStand tr.mine td{background:#fef9c3;}
+.lgCross{margin:0 0 8px;}
+.lgCross > summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--navy);padding:4px 0;list-style:none;}
+.lgCross > summary::-webkit-details-marker{display:none;}
+.lgCrossWrap{overflow-x:auto;}
+.lgCrossT{border-collapse:collapse;font-size:13px;}
+.lgCrossT th,.lgCrossT td{border:1px solid var(--border2);padding:4px 6px;text-align:center;white-space:nowrap;}
+.lgCrossT th{background:#f1f5f9;font-size:12px;}
+.lgCrossT td.self{background:#e2e8f0;}
+.lgCrossT td.w{background:#dcfce7;color:#166534;font-weight:800;}
+.lgCrossT td.l{background:#fee2e2;color:#991b1b;}
+.lgCrossT td.d{background:#fef9c3;color:#854d0e;}
+.lgCrossT td.live{background:#fff7ed;color:#c2410c;font-weight:800;}
 @media(max-width:600px){
   header h1{font-size:14px;}
   .card{padding:12px;}
@@ -335,6 +371,8 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       <div id="myDay" class="hidden"></div>
       <!-- 競技タブ（1行・横スクロール） -->
       <div id="eventTabs" class="tabStrip"></div>
+      <div id="rotBar" class="hidden"><span id="rotFill"></span><button id="rotPause" type="button">⏸ 止める</button></div>
+      <div id="panes">
 
       <div class="card" id="bracketCard">
         <div class="sectionHead">
@@ -353,12 +391,30 @@ body.fz-l .teamBox .tbText{font-size:20px;}
             <div class="seg" id="segOrient" role="group" aria-label="表の向き">
               <button data-v="h">横型</button><button data-v="v">縦型</button>
             </div></div>
+          <div class="setRow"><span class="setLbl">同時に表示</span>
+            <div class="seg" id="segCols" role="group" aria-label="同時に表示する種目数">
+              <button data-v="1">1種目</button><button data-v="2">2種目</button>
+            </div><small class="setNote">2種目は横に広い画面（タブレット横・PC・プロジェクター）で並びます</small></div>
+          <div class="setRow"><span class="setLbl">自動切替</span>
+            <div class="seg" id="segRotate" role="group" aria-label="種目の自動切替">
+              <button data-v="0">切</button><button data-v="10">10秒</button><button data-v="20">20秒</button><button data-v="30">30秒</button>
+            </div>
+            <button id="btnFull" class="iconBtn wide" type="button">⛶ 全画面</button></div>
           <div class="setRow"><span class="setLbl">文字</span>
             <div class="seg" id="segFont" role="group" aria-label="文字の大きさ">
               <button data-v="s">小</button><button data-v="m">中</button><button data-v="l">大</button>
             </div></div>
         </div>
         <div class="bracketWrap" id="bracket"></div>
+      </div>
+      <!-- 2種目を並べて表示するときの右側 -->
+      <div class="card hidden" id="bracketCard2">
+        <div class="sectionHead">
+          <h2 id="eventTitle2">-</h2>
+          <div id="eventStatusBadge2"></div>
+        </div>
+        <div class="bracketWrap" id="bracket2"></div>
+      </div>
       </div>
     </div>
   </main>
@@ -548,10 +604,16 @@ body.fz-l .teamBox .tbText{font-size:20px;}
   // ── 表示設定（この端末に保存） ─────────────────
   const PREF_KEY = "cm_viewer_prefs";
   const FONT = { s: { fontSize: 14 }, m: { fontSize: 15, minFontPx: 13 }, l: { fontSize: 18, minFontPx: 16 } };
-  let prefs = { view: "auto", orient: null, font: "m", team: "" };
+  let prefs = { view: "auto", orient: null, font: "m", team: "", cols: "1", rotate: "0" };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); } catch {}
   // 先生が配るリンクに ?class=1-2 を付けると、開いたときにそのクラスを表示
   try { const qc = new URLSearchParams(location.search).get("class"); if (qc) prefs.team = qc; } catch {}
+  // 掲示用リンク: ?cols=2&rotate=10 で「2種目表示・10秒ごとに切替」で開く
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get("cols") === "1" || q.get("cols") === "2") prefs.cols = q.get("cols");
+    if (q.get("rotate") && /^\d+$/.test(q.get("rotate"))) prefs.rotate = q.get("rotate");
+  } catch {}
   function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {} }
   // 表の向き: この端末で選んだ向き → 先生が設定した向き → 横型（自動では入れ替えない）
   function currentOrient() {
@@ -561,6 +623,7 @@ body.fz-l .teamBox .tbText{font-size:20px;}
   function syncCtl() {
     const on = (sel, v) => document.querySelectorAll(sel + " button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
     on("#segView", prefs.view); on("#segOrient", currentOrient()); on("#segFont", prefs.font);
+    on("#segCols", String(prefs.cols)); on("#segRotate", ["0", "10", "20", "30"].includes(String(prefs.rotate)) ? String(prefs.rotate) : "");
     document.body.classList.remove("fz-s", "fz-m", "fz-l");
     document.body.classList.add("fz-" + prefs.font);
     el("myTeam").value = prefs.team || "";
@@ -570,6 +633,11 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     prefs[key] = b.dataset.v; savePrefs(); syncCtl(); if (state) renderCurrentEvent();
   });
   bindSeg("#segView", "view"); bindSeg("#segOrient", "orient"); bindSeg("#segFont", "font");
+  bindSeg("#segCols", "cols"); bindSeg("#segRotate", "rotate");
+  document.querySelectorAll("#segCols button, #segRotate button").forEach(b => b.addEventListener("click", () => { rot.t0 = Date.now(); rot.pausedUntil = 0; if (state) { renderTabs(); paintRot(); } }));
+  el("btnFull").onclick = () => {
+    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch {}
+  };
   el("btnSettings").onclick = () => {
     const p = el("settingsPanel"); const open = p.classList.toggle("hidden") === false;
     el("btnSettings").setAttribute("aria-expanded", open ? "true" : "false");
@@ -585,6 +653,7 @@ body.fz-l .teamBox .tbText{font-size:20px;}
   function bracketOpts(bracket) {
     return Object.assign({ maxWidth: bracket.clientWidth, maxHeight: Math.max(360, window.innerHeight - 160),
       orientation: currentOrient(), highlightTeam: prefs.team || null,
+      mirror: el("panes").classList.contains("two") ? false : undefined,   // 2種目並べるときは片側型で幅を半分に
       showChampion: !bracket.querySelector(".podium") }, FONT[prefs.font] || FONT.m);
   }
 
@@ -624,7 +693,8 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       const btn = document.createElement("button");
       const mine = prefs.team && ms.some(m => m.teamA === prefs.team || m.teamB === prefs.team);
       const mineLive = mine && ms.some(m => m.state !== "final" && (m.teamA === prefs.team || m.teamB === prefs.team));
-      btn.className = "tabBtn" + (ev.id === currentEventId ? " active" : "") + (mine ? " mine" : "") + (mineLive ? " mineLive" : "");
+      const shownIdx = shownEvents().findIndex(x => x.id === ev.id);
+      btn.className = "tabBtn" + (shownIdx === 0 ? " active" : shownIdx === 1 ? " active2" : "") + (mine ? " mine" : "") + (mineLive ? " mineLive" : "");
       btn.innerHTML = escapeHtml(evLabel(ev)) + `<span class="prog">${pct === 100 ? "終了" : d === 0 ? "これから" : pct + "%"}</span>` + (hasPlaying ? `<span class="live" title="試合中"></span>` : "") + (mine ? `<span class="mineDot" title="${escapeHtml(prefs.team)} が出場">●</span>` : "");
       btn.onclick = () => { userPickedEvent = true; currentEventId = ev.id; renderTabs(); renderCurrentEvent(); renderMyDay(); };
       tabs.appendChild(btn);
@@ -632,12 +702,30 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     tabs.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
+  // 並べて表示する数（横に広い画面のときだけ2）
+  function effectiveCols() {
+    return String(prefs.cols) === "2" && window.innerWidth >= 860 && (state?.events || []).length >= 2 ? 2 : 1;
+  }
+  // いま表示している種目（左 → 右）
+  function shownEvents() {
+    const evs = state?.events || [];
+    const i = Math.max(0, evs.findIndex(e => e.id === currentEventId));
+    const out = [];
+    for (let k = 0; k < effectiveCols() && k < evs.length; k++) out.push(evs[(i + k) % evs.length]);
+    return out;
+  }
   function renderCurrentEvent() {
-    const ev = (state.events||[]).find(e=>e.id===currentEventId);
-    if (!ev) { el("bracket").innerHTML = "<div class='emptyNote'>競技がありません</div>"; return; }
-
     syncCtl();
-    el("eventTitle").textContent = evLabel(ev);
+    const shown = shownEvents();
+    const two = shown.length === 2;
+    el("panes").classList.toggle("two", two);
+    el("bracketCard2").classList.toggle("hidden", !two);
+    if (!shown.length) { el("bracket").innerHTML = "<div class='emptyNote'>競技がありません</div>"; return; }
+    renderPane(shown[0], { title: el("eventTitle"), badge: el("eventStatusBadge"), bracket: el("bracket") });
+    if (two) renderPane(shown[1], { title: el("eventTitle2"), badge: el("eventStatusBadge2"), bracket: el("bracket2") });
+  }
+  function renderPane(ev, P) {
+    P.title.textContent = evLabel(ev);
 
     const ms = (ev.matches||[]).filter(m=>!m.isBye&&!m.isExhibition);
     const done2 = ms.filter(m=>m.state==="final"&&(m.winner||m.draw)).length;
@@ -648,12 +736,12 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     else if (playing > 0) badge = `<span class="badge red">🔴 試合中 ${playing}</span>`;
     else if (calling > 0) badge = `<span class="badge orange">📢 招集中 ${calling}</span>`;
     else badge = `<span class="badge blue">${done2}/${ms.length} 終了</span>`;
-    el("eventStatusBadge").innerHTML = badge;
+    P.badge.innerHTML = badge;
 
-    const bracket = el("bracket");
+    const bracket = P.bracket;
     bracket.innerHTML = "";
 
-    const info = ev.format === "league" ? null : analyze(ev);
+    const info = analyze(ev);
     const champ = getChampion(ev);
     // 1) 最終順位  2) 自分のクラスの状況 を一番上に
     if (info && info.podium) bracket.appendChild(podiumBox(info.podium));
@@ -665,7 +753,11 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     }
     // 自分のクラスの状況は上の「今日の予定」にまとめて出す
 
-    if (ev.format === "league") { bracket.appendChild(buildLeagueHTML(ev)); return; }
+    if (ev.format === "league") {
+      bracket.appendChild(buildLeagueHTML(ev, info));
+      bracket.appendChild(buildMatchList(ev, info));
+      return;
+    }
 
     if (prefs.view === "list") { bracket.appendChild(buildMatchList(ev, info)); return; }
     // 表のときも「いま試合中」は表の上に出す
@@ -728,17 +820,13 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     for (const ev of (state.events || [])) {
       const mine = evMatches(ev).filter(m => m.teamA === team || m.teamB === team);
       if (!mine.length) continue;
-      if (ev.format === "league") {
-        const nx = mine.filter(m => m.state !== "final").sort(mOrder)[0];
-        items.push({ ev, m: nx || null, kind: nx ? (nx.state === "calling" ? "call" : nx.state === "playing" ? "play" : "next") : "done", ahead: nx ? aheadOf(nx, ev) : 0, opp: nx ? (nx.teamA === team ? nx.teamB : nx.teamA) : "", text: nx ? "" : "全試合終了" });
-        continue;
-      }
       const info = analyze(ev), ts = info.teamStatus(team);
       const nx = mine.filter(m => m.state !== "final").sort(mOrder)[0];
       let kind = ts.kind === "win" ? "win" : ts.kind === "out" ? "out" : nx ? (nx.state === "calling" ? "call" : nx.state === "playing" ? "play" : "next") : "wait";
-      const item = { ev, m: nx || null, kind, ahead: nx ? aheadOf(nx, ev) : 0, opp: nx ? (nx.teamA === team ? info.nameOf(nx, "B") : info.nameOf(nx, "A")) : "", text: ts.text };
+      const lst = info.league ? info.stand.find(x => x.team === team && x.played > 0) : null;   // まだ試合していなければ順位は出さない
+      const item = { ev, rank: lst ? `${lst.rank}位・勝点${lst.pts}` : "", m: nx || null, kind, ahead: nx ? aheadOf(nx, ev) : 0, opp: nx ? (nx.teamA === team ? info.nameOf(nx, "B") : info.nameOf(nx, "A")) : "", text: ts.text };
       // 敗退したら、応援に行ける試合（決勝など）を案内
-      if (kind === "out" && !info.podium) {
+      if (kind === "out" && !info.podium && !info.league) {
         const fin = (ev.matches || []).filter(m => !m.isThirdPlace && !m.isExhibition && m.round === info.mainRounds)[0];
         if (fin && fin.state !== "final") item.cheer = `決勝 ${fmtTime(fin.scheduledStart) || ""} ${fin.court ? fin.court + "コート" : ""}`.trim();
       }
@@ -760,7 +848,8 @@ body.fz-l .teamBox .tbText{font-size:20px;}
         const hasOpp = it.opp && !/未定|勝者|敗者/.test(it.opp);
         main = it.kind === "call" ? `📢 招集中！${escapeHtml(where)}へ` : it.kind === "play" ? `🔴 試合中 ${escapeHtml(where)}`
           : it.ahead === 0 ? `⏭ 次の試合です！` : `あと <b>${it.ahead}</b> 試合で出番`;
-        sub = (it.kind === "next" ? nw(where) + " " : "") + `${timeHtml(m, it.ev)}` + (it.opp ? ` vs ${hasOpp ? nw(it.opp) : escapeHtml(it.opp)}` : "");
+        sub = (it.kind === "next" ? nw(where) + " " : "") + `${timeHtml(m, it.ev)}` + (it.opp ? ` vs ${hasOpp ? nw(it.opp) : escapeHtml(it.opp)}` : "")
+          + (it.rank ? ` ・ <b class="mdRank nw">いま${escapeHtml(it.rank)}</b>` : "");
       } else {
         main = escapeHtml(it.text || "");
         if (it.cheer) sub = `📣 応援に行こう：${escapeHtml(it.cheer)}`;
@@ -818,7 +907,9 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     const real = all.filter(m => !m.isBye);
     const mainRounds = Math.max(1, ...(ev.matches||[]).filter(m => !m.isThirdPlace && !m.isExhibition).map(m => m.round));
     const loserRounds = Math.max(1, ...(ev.loserMatches||[]).map(m => m.round));
+    const league = ev.format === "league";
     const rName = (m) => {
+      if (league) return `第${m.round}節`;
       if (m.isThirdPlace) return "3位決定戦";
       const R = m.isLoserMatch ? loserRounds : mainRounds, d = R - m.round;
       const base = d === 0 ? "決勝" : d === 1 ? "準決勝" : d === 2 ? "準々決勝" : `${m.round}回戦`;
@@ -840,7 +931,12 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     const fin = main.find(m => !m.isThirdPlace && m.round === mainRounds);
     const tp = main.find(m => m.isThirdPlace);
     let podium = null;
-    if (fin && fin.state === "final" && fin.winner) {
+    const stand = league ? leagueStandings(ev) : null;
+    if (league) {
+      if (real.length && real.every(m => m.state === "final") && stand.length) {
+        podium = { first: stand[0].team, second: stand[1]?.team || "", thirds: stand[2] ? [stand[2].team] : [] };
+      }
+    } else if (fin && fin.state === "final" && fin.winner) {
       const w = (m) => m.winner === "A" ? m.teamA : m.teamB, l = (m) => m.winner === "A" ? m.teamB : m.teamA;
       const thirds = tp ? (tp.state === "final" && tp.winner ? [w(tp)] : [])
         : main.filter(m => !m.isThirdPlace && m.round === mainRounds - 1 && m.state === "final" && m.winner).map(l);
@@ -854,6 +950,15 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       const opp = (m) => m.teamA === team ? nameOf(m, "B") : nameOf(m, "A");
       const where = (m) => [m.matchNum ? `第${m.matchNum}試合` : "", fmtTime(m.scheduledStart), m.court ? m.court + "コート" : ""].filter(Boolean).join(" ");
       if (podium && podium.first === team) return { kind: "win", text: "🏆 優勝！おめでとう！", matches: mine };
+      if (league) {
+        const st = stand.find(x => x.team === team);
+        const rk = st ? `いま${st.rank}位・勝点${st.pts}` : "";
+        const live = mine.find(m => m.state === "playing" || m.state === "calling");
+        if (live) return { kind: "live", text: `${live.state === "calling" ? "📢 招集中" : "🔴 試合中"}：${where(live)} vs ${opp(live)}（${rk}）`, matches: mine };
+        const up = mine.find(m => m.state !== "final");
+        if (up) return { kind: "next", text: `次の試合：${where(up)} vs ${opp(up)}（${rk}）`, matches: mine };
+        return { kind: "out", text: st ? `最終 ${st.rank}位（${st.w}勝${st.d}分${st.l}敗・勝点${st.pts}）` : "全試合終了", matches: mine };
+      }
       const live = mine.find(m => m.state === "playing" || m.state === "calling");
       if (live) return { kind: "live", text: `${live.state === "calling" ? "📢 招集中" : "🔴 試合中"}：${where(live)} vs ${opp(live)}`, matches: mine };
       const lostM = mine.find(m => m.state === "final" && m.winner && (m.winner === "A" ? m.teamB : m.teamA) === team && !m.isLoserMatch && !m.isThirdPlace);
@@ -869,7 +974,7 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       if (lastWin) return { kind: "next", text: `勝ち残り中：次の対戦相手を待っています`, matches: mine };
       return { kind: "next", text: "試合予定を確認中", matches: mine };
     };
-    return { all, real, key, rName, label, nameOf, placeholder, byTime, now, next, podium, teamStatus, mainRounds };
+    return { all, real, key, rName, label, nameOf, placeholder, byTime, now, next, podium, teamStatus, mainRounds, league, stand };
   }
 
   // 試合カード（一覧用）
@@ -892,6 +997,14 @@ body.fz-l .teamBox .tbText{font-size:20px;}
   // 終了した試合（1行）
   function resultLine(info, m) {
     const d = document.createElement("div");
+    if (m.draw || (m.state === "final" && !m.winner)) {          // 引き分け
+      const mine = prefs.team && (m.teamA === prefs.team || m.teamB === prefs.team);
+      const has = m.scoreA != null && m.scoreA !== "" && m.scoreB != null && m.scoreB !== "";
+      d.className = "rl draw" + (mine ? " mine" : "");
+      d.innerHTML = `<span class="rlNum">${m.matchNum ? "第" + m.matchNum : ""}</span><span class="rlW">${escapeHtml(info.nameOf(m, "A"))}</span>`
+        + `<span class="rlS">${has ? `${m.scoreA}<i>-</i>${m.scoreB}` : `<i>△</i>`}</span><span class="rlL">${escapeHtml(info.nameOf(m, "B"))}</span>`;
+      return d;
+    }
     const w = m.winner === "A" ? "A" : "B", l = w === "A" ? "B" : "A";
     const sw = w === "A" ? m.scoreA : m.scoreB, sl = w === "A" ? m.scoreB : m.scoreA;
     const mineW = prefs.team && (w === "A" ? m.teamA : m.teamB) === prefs.team, mineL = prefs.team && (l === "A" ? m.teamA : m.teamB) === prefs.team;
@@ -936,14 +1049,14 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     if (prefs.team) {
       const ts = info.teamStatus(prefs.team);
       // 終わった自分の試合だけここに（これからの試合は上の「今日の予定」と下の一覧で黄色く表示）
-      const past = ts.matches.filter(m => m.state === "final" && m.winner);
+      const past = ts.matches.filter(m => m.state === "final" && (m.winner || m.draw));
       if (past.length) { sec(`👤 ${prefs.team} の結果`, "", "mineSec"); past.forEach(m => wrap.appendChild(resultLine(info, m))); }
     }
     if (info.now.length) { sec("🔴 いま試合中・招集中"); info.now.forEach(m => wrap.appendChild(matchCard(info, m))); }
     // 「次の試合」は下の、開いている回戦にそのまま並ぶので重ねて出さない
 
     // 回戦ごと。全試合終了の回戦は1行表示に縮める
-    sec("📋 全試合", "回戦をタップで開閉");
+    sec("📋 全試合", info.league ? "節をタップで開閉" : "回戦をタップで開閉");
     const order = (m) => (m.isLoserMatch ? 100 : 0) + (m.isThirdPlace ? info.mainRounds - 0.5 : m.round);
     const groups = [];
     [...info.real].sort((a, b) => order(a) - order(b) || info.byTime(a, b)).forEach(m => {
@@ -963,7 +1076,7 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       h.className = "mlRound" + (g.name === "決勝" ? " final" : "");
       h.innerHTML = `${escapeHtml(g.name)} <small>${allDone ? "すべて終了" : `${fin}/${g.list.length} 終了`}</small>`;
       box.appendChild(h);
-      g.list.forEach(m => box.appendChild(m.state === "final" && m.winner ? resultLine(info, m) : matchCard(info, m)));
+      g.list.forEach(m => box.appendChild(m.state === "final" && (m.winner || m.draw) ? resultLine(info, m) : matchCard(info, m)));
       wrap.appendChild(box);
     });
     if (!info.real.length) wrap.innerHTML = `<div class="emptyNote">試合がありません</div>`;
@@ -1011,30 +1124,91 @@ body.fz-l .teamBox .tbText{font-size:20px;}
   }
 
   // ── League table ──────────────────────────
-  function buildLeagueHTML(ev) {
+  // リーグの順位: 勝点 → 得失点差 → 得点 → 直接対決は見ない（同じなら同順位）
+  function leagueStandings(ev) {
+    const teams = new Set();
+    (ev.matches || []).forEach(m => { if (m.teamA) teams.add(m.teamA); if (m.teamB) teams.add(m.teamB); });
+    const res = {}; [...teams].forEach(t => res[t] = { team: t, pts: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, played: 0 });
+    (ev.matches || []).forEach(m => { addLeagueResult(res, m); if (m.state === "final" && res[m.teamA] && res[m.teamB]) { res[m.teamA].played++; res[m.teamB].played++; } });
+    const arr = Object.values(res).sort((a, b) => (b.pts - a.pts) || (b.gd - a.gd) || (b.gf - a.gf) || a.team.localeCompare(b.team, "ja"));
+    arr.forEach((r, i) => { const p = arr[i - 1]; r.rank = p && p.pts === r.pts && p.gd === r.gd && p.gf === r.gf ? p.rank : i + 1; });
+    return arr;
+  }
+  function buildLeagueHTML(ev, info) {
     const wrap = document.createElement("div");
     wrap.className = "leagueWrap";
-    const teams = new Set();
-    ev.matches.forEach(m => { if(m.teamA)teams.add(m.teamA); if(m.teamB)teams.add(m.teamB); });
-    const arr = [...teams].sort();
-    const results = {};
-    arr.forEach(t => results[t] = {pts:0,w:0,d:0,l:0,gf:0,ga:0,gd:0});
-    ev.matches.forEach(m => addLeagueResult(results, m));
-    const ranked = arr.slice().sort((a,b)=>(results[b].pts-results[a].pts)||(results[b].gf-results[b].ga-(results[a].gf-results[a].ga)));
-    const tbl = document.createElement("table");
-    tbl.className = "league-table";
-    tbl.innerHTML = `<thead><tr><th>#</th><th>チーム</th><th>勝点</th><th>勝</th><th>分</th><th>負</th><th>得点</th><th>失点</th></tr></thead>`;
-    const tbody = document.createElement("tbody");
-    ranked.forEach((t,i) => {
-      const r = results[t];
-      const tr = document.createElement("tr");
-      tr.innerHTML = `<td>${i+1}</td><td style="text-align:left;font-weight:700;">${escapeHtml(t)}</td><td style="font-weight:800;color:#1d4ed8;">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td>`;
-      tbody.appendChild(tr);
+    const st = info?.stand || leagueStandings(ev);
+    const scored = (ev.matches || []).some(m => m.state === "final" && m.scoreA != null && m.scoreA !== "");
+    const total = Math.max(0, st.length - 1);
+    let h = `<table class="lgStand"><thead><tr><th>順位</th><th style="text-align:left">クラス</th><th>勝点</th><th>勝</th><th>分</th><th>負</th>`
+      + (scored ? `<th>得失</th>` : "") + `<th>残り</th></tr></thead><tbody>`;
+    st.forEach(r => {
+      const mine = prefs.team && r.team === prefs.team;
+      h += `<tr class="r${r.rank}${mine ? " mine" : ""}"><td class="rk">${r.rank}</td><td class="nm">${escapeHtml(r.team)}</td><td class="pt">${r.pts}</td>`
+        + `<td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>` + (scored ? `<td>${r.gd > 0 ? "+" : ""}${r.gd}</td>` : "") + `<td>${Math.max(0, total - r.played)}</td></tr>`;
     });
-    tbl.appendChild(tbody);
-    wrap.appendChild(tbl);
+    h += `</tbody></table>`;
+    // 星取表（だれとだれが終わったか）
+    const names = st.map(r => r.team);
+    const find = (a, b) => (ev.matches || []).find(m => (m.teamA === a && m.teamB === b) || (m.teamA === b && m.teamB === a));
+    let x = `<table class="lgCrossT"><thead><tr><th></th>${names.map(n => `<th>${escapeHtml(n)}</th>`).join("")}</tr></thead><tbody>`;
+    names.forEach(a => {
+      x += `<tr><th>${escapeHtml(a)}</th>`;
+      names.forEach(b => {
+        if (a === b) { x += `<td class="self"></td>`; return; }
+        const m = find(a, b);
+        if (!m) { x += `<td></td>`; return; }
+        if (m.state === "playing" || m.state === "calling") { x += `<td class="live">${m.state === "playing" ? "試合中" : "招集"}</td>`; return; }
+        if (m.state !== "final") { x += `<td>${m.matchNum ? `<small>第${m.matchNum}</small>` : ""}</td>`; return; }
+        const home = m.teamA === a, my = home ? m.scoreA : m.scoreB, op = home ? m.scoreB : m.scoreA;
+        const has = my != null && my !== "" && op != null && op !== "";
+        const res = m.draw || (!m.winner && has && Number(my) === Number(op)) ? "d" : m.winner ? ((m.winner === "A") === home ? "w" : "l") : has ? (Number(my) > Number(op) ? "w" : "l") : "";
+        x += `<td class="${res}">${has ? `${my}-${op}` : res === "w" ? "○" : res === "l" ? "×" : "△"}</td>`;
+      });
+      x += `</tr>`;
+    });
+    x += `</tbody></table>`;
+    wrap.innerHTML = h + `<details class="lgCross"${window.innerWidth >= 700 ? " open" : ""}><summary>▾ 星取表（対戦結果の一覧）</summary><div class="lgCrossWrap">${x}</div></details>`;
     return wrap;
   }
+
+  // ── 種目の自動切替（掲示用）────────────────────
+  const rot = { t0: Date.now(), pausedUntil: 0 };
+  function rotSec() { return Math.max(0, Number(prefs.rotate) || 0); }
+  function paintRot() {
+    const bar = el("rotBar"), n = (state?.events || []).length, sec = rotSec();
+    const on = !!sec && n > effectiveCols();
+    bar.classList.toggle("hidden", !on);
+    if (!on) return;
+    const paused = Date.now() < rot.pausedUntil;
+    bar.classList.toggle("paused", paused);
+    el("rotPause").textContent = paused ? "▶ 自動切替を再開" : "⏸ 止める";
+    const p = paused ? 0 : Math.min(100, (Date.now() - rot.t0) / (sec * 1000) * 100);
+    el("rotFill").style.setProperty("--p", p + "%");
+  }
+  el("rotPause").onclick = () => {
+    if (Date.now() < rot.pausedUntil) rot.pausedUntil = 0; else rot.pausedUntil = Date.now() + 10 * 60 * 1000;
+    rot.t0 = Date.now(); paintRot();
+  };
+  // 画面を触ったら、その間は切り替えない（読んでいる途中で変わらないように）
+  ["pointerdown", "wheel", "keydown"].forEach(t => window.addEventListener(t, (e) => {
+    if (e.target.closest && e.target.closest("#rotBar, #settingsPanel, #btnSettings")) return;
+    if (rotSec()) { rot.pausedUntil = Math.max(rot.pausedUntil, Date.now() + 30 * 1000); rot.t0 = Date.now(); }
+  }, { passive: true }));
+  setInterval(() => {
+    if (!state) return;
+    const sec = rotSec(), evs = state.events || [], cols = effectiveCols();
+    if (!sec || evs.length <= cols) { paintRot(); return; }
+    if (Date.now() < rot.pausedUntil) { paintRot(); return; }
+    if (Date.now() - rot.t0 >= sec * 1000) {
+      const i = Math.max(0, evs.findIndex(e => e.id === currentEventId));
+      currentEventId = evs[(i + cols) % evs.length].id;
+      userPickedEvent = true; rot.t0 = Date.now();
+      renderTabs(); renderCurrentEvent(); renderMyDay();
+      el("bracket").scrollTop = 0; el("bracket2").scrollTop = 0;
+    }
+    paintRot();
+  }, 1000);
 
   // ── Auto-refresh every 15s from localStorage (same device) ──
   setInterval(() => {

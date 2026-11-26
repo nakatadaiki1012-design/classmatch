@@ -119,7 +119,7 @@
     // 試合リストの開閉などで形が変わってしまうため
     const narrow = typeof window !== "undefined" ? window.innerWidth < 600 : !!(opt.maxWidth && opt.maxWidth < 600);
     // 両側型: 縦型は常に（横幅を半分にできる）、横型はスマホ以外で
-    const mirrored = rounds >= 3 && r1count >= 4 && (V || !narrow);
+    const mirrored = opt.mirror !== false && rounds >= 3 && r1count >= 4 && (V || !narrow);   // opt.mirror=false: 片側型に固定（2種目を並べるとき）
 
     // ── サイズ ───────────────────────────────────────
     const names = [];

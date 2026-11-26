@@ -514,6 +514,11 @@
     if (!l?.code || !l?.secret || !cfg) return "";
     return location.href.replace(/admin\.html.*$/, "") + "admin.html?t=" + l.code + "#fbk=" + FS.encodeConfig(cfg) + "." + l.secret;
   }
+  // 掲示用: 2種目並べて10秒ごとに自動切替
+  function signLink() {
+    const l = liveLink(); if (!l) return "";
+    return l.replace(/(\?t=[^#&]*)/, "$1&cols=2&rotate=10");
+  }
   function renderLiveUI() {
     if (!FS) return;
     const hasCfg = !!FS.getConfig(), l = liveCfg(), on = liveActive();
@@ -539,6 +544,7 @@
       const link = liveLink();
       if (el("lsLink") && el("lsLink").value !== link) el("lsLink").value = link;
       if (el("lsOpen")) el("lsOpen").href = link || "#";
+      if (el("lsOpenSign")) el("lsOpenSign").href = signLink() || "#";
       const cl = el("lsClassLinks");
       if (cl && link) {
         const classes = (state.tournament.classes || []).filter(Boolean);
@@ -564,6 +570,7 @@
   const copyText = async (txt, okMsg) => { try { await navigator.clipboard.writeText(txt); toast(okMsg, "success", 2200); } catch { toast("コピーに失敗しました。手動でコピーしてください", "warn"); } };
   if (el("lsCopyRules")) el("lsCopyRules").onclick = () => copyText(FS.RULES, "ルールをコピーしました");
   if (el("lsCopyTeacher")) el("lsCopyTeacher").onclick = () => { if (!requirePin()) return; copyText(teacherLink(), "先生用リンクをコピーしました（生徒には送らないでください）"); };
+  if (el("lsCopySign")) el("lsCopySign").onclick = () => copyText(signLink(), "掲示用リンクをコピーしました");
   if (el("lsCopy")) el("lsCopy").onclick = () => copyText(liveLink(), "リンクをコピーしました。LINEなどで生徒に送ってください");
   if (el("lsLink")) el("lsLink").onclick = () => el("lsLink").select();
 
