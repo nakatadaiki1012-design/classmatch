@@ -3291,6 +3291,7 @@
     bracket.innerHTML = "";
     if (!currentEvent) { bracket.innerHTML = "<div class='small'>イベントがありません</div>"; return; }
 
+    el("eventView")?.classList.toggle("isLeague", currentEvent.format === "league");
     if (currentEvent.format === "league") {
       bracket.appendChild(buildLeagueTableHTML(currentEvent));
       return;
@@ -3385,125 +3386,91 @@
     else if (sA != null || m.draw) { A.pts += 1; A.d += 1; B.pts += 1; B.d += 1; }
   }
 
-  function buildLeagueTableHTML(event) {
-    const tableContainer = document.createElement("div");
-    tableContainer.className = "leagueBox";
-
-    // 1. Collect all unique teams
+  // ── リーグ戦の画面 ─────────────────────────────────────────
+  // 上: これからの試合を時間順に並べ、その場で「○○の勝ち／引き分け」を1タップで確定
+  // 中: 順位表   下: 星取表（マスをタップで結果入力・修正）
+  function leagueStandingsAdmin(event) {
     const teams = new Set();
-    const results = {}; // Team -> { pts, gd, gf, ga }
+    event.matches.forEach(m => { if (m.teamA) teams.add(m.teamA); if (m.teamB) teams.add(m.teamB); });
+    const res = {}; [...teams].forEach(t => res[t] = { team: t, pts: 0, gd: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0, played: 0 });
+    event.matches.forEach(m => { addLeagueResult(res, m); if (m.state === "final" && res[m.teamA] && res[m.teamB]) { res[m.teamA].played++; res[m.teamB].played++; } });
+    const arr = Object.values(res).sort((a, b) => (b.pts - a.pts) || (b.gd - a.gd) || (b.gf - a.gf) || a.team.localeCompare(b.team, "ja"));
+    arr.forEach((r, i) => { const p = arr[i - 1]; r.rank = p && p.pts === r.pts && p.gd === r.gd && p.gf === r.gf ? p.rank : i + 1; });
+    return arr;
+  }
+  function quickLeague(key, winner) {
+    openResultModal(key);                  // 入力欄をこの試合の内容にそろえてから確定
+    const a = el("mScoreA"), b = el("mScoreB");
+    if (a && b && (a.value === "" || b.value === "")) { a.value = ""; b.value = ""; }
+    modalFinalize(winner);
+  }
+  function buildLeagueTableHTML(event) {
+    const box = document.createElement("div");
+    box.className = "lgAdmin";
+    const nm = (t) => escapeHtml(formatTeamName(t) || t || "未定");
+    const has = (v) => v !== "" && v != null && Number.isFinite(Number(v));
+    const ord = (a, b) => (a.scheduledStart || "").localeCompare(b.scheduledStart || "") || (a.court || "").localeCompare(b.court || "");
+    const todo = event.matches.filter(m => !m.isBye && m.teamA && m.teamB && m.state !== "final").sort(ord);
+    const done = event.matches.filter(m => !m.isBye && m.state === "final").sort(ord).reverse();
+    const stand = leagueStandingsAdmin(event);
+    const total = Math.max(0, stand.length - 1);
 
-    event.matches.forEach(m => {
-      if (m.teamA) teams.add(m.teamA);
-      if (m.teamB) teams.add(m.teamB);
-    });
+    // 1) 結果入力（これからの試合）
+    let h = `<div class="lgSec"><b>✍️ 結果入力</b><small>勝ったクラスをタップで確定（点数は「点数」から）</small><span class="lgCount">残り ${todo.length} 試合</span></div>`;
+    if (!todo.length) h += `<div class="lgEmpty">🎉 全試合が終わりました</div>`;
+    h += `<div class="lgTodo">` + todo.slice(0, 8).map(m => {
+      const k = matchKey(m), st = m.state === "playing" ? "試合中" : m.state === "calling" ? "招集中" : "";
+      return `<div class="lgRow ${m.state}" data-key="${k}">
+        <div class="lgMeta"><b>第${m.matchNum || "?"}試合</b> 第${m.round}節 <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span> ${escapeHtml(m.court ? m.court + "コート" : "")}${st ? ` <span class="lgSt">${st}</span>` : ""}</div>
+        <div class="lgBtns">
+          <button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>
+          <button class="lgDraw" data-w="D">引き分け</button>
+          <button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button>
+          <button class="lgMore ghost" data-w="S" title="点数を入れる・招集中にする">点数…</button>
+        </div></div>`;
+    }).join("") + `</div>`;
+    if (todo.length > 8) h += `<div class="small lgMoreNote">ほか ${todo.length - 8} 試合（下の星取表からも入力できます）</div>`;
 
-    const teamArray = Array.from(teams).sort();
-    teamArray.forEach(t => results[t] = { pts: 0, gd: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0 });
+    // 2) 順位表
+    const scored = event.matches.some(m => m.state === "final" && has(m.scoreA) && has(m.scoreB));
+    h += `<div class="lgSec"><b>🏆 順位</b><small>勝ち3点・引き分け1点・負け0点</small></div>
+      <table class="lgStandA"><thead><tr><th>順位</th><th class="l">クラス</th><th>勝点</th><th>勝</th><th>分</th><th>負</th>${scored ? "<th>得失</th><th>得</th><th>失</th>" : ""}<th>残り</th></tr></thead><tbody>`
+      + stand.map(r => `<tr class="r${r.rank}"><td class="rk">${r.rank}</td><td class="l nm">${nm(r.team)}</td><td class="pt">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>`
+        + (scored ? `<td>${r.gd > 0 ? "+" + r.gd : r.gd}</td><td>${r.gf}</td><td>${r.ga}</td>` : "") + `<td>${Math.max(0, total - r.played)}</td></tr>`).join("")
+      + `</tbody></table>`;
 
-    // 2. Calculate standings (Win = 3, Draw = 1, Loss = 0)
-    const matchLookup = {}; // "TeamA|TeamB" -> match
-
-    event.matches.forEach(m => {
-      if (!m.teamA || !m.teamB) return;
-      matchLookup[`${m.teamA}|${m.teamB}`] = { m, isHome: true };
-      matchLookup[`${m.teamB}|${m.teamA}`] = { m, isHome: false };
-
-      addLeagueResult(results, m);
-    });
-
-    // Sort array by pts -> gd -> gf
-    const sortedTeams = [...teamArray].sort((a, b) => {
-      if (results[b].pts !== results[a].pts) return results[b].pts - results[a].pts;
-      if (results[b].gd !== results[a].gd) return results[b].gd - results[a].gd;
-      return results[b].gf - results[a].gf;
-    });
-
-    // 3. Build Table HTML
-    let html = `<table class="league-table" style="width: 100%; border-collapse: collapse; min-width: ${sortedTeams.length * 60 + 300}px;">`;
-
-    // Header
-    html += `<thead><tr>
-      <th style="border: 1px solid #ccc; padding: 8px; background: #f8fafc; text-align: center;">順位</th>
-      <th style="border: 1px solid #ccc; padding: 8px; background: #f8fafc; text-align: left;">チーム</th>`;
-    sortedTeams.forEach(t => {
-      html += `<th style="border: 1px solid #ccc; padding: 8px; background: #f8fafc; text-align: center; font-size: 12px;">${escapeHtml(t)}</th>`;
-    });
-    html += `<th style="border: 1px solid #ccc; padding: 8px; background: #eff6ff; text-align: center;">勝点</th>
-             <th style="border: 1px solid #ccc; padding: 8px; background: #f8fafc; text-align: center;">得失</th>
-             <th style="border: 1px solid #ccc; padding: 8px; background: #f8fafc; text-align: center;">得</th>
-             <th style="border: 1px solid #ccc; padding: 8px; background: #f8fafc; text-align: center;">失</th>
-             </tr></thead><tbody>`;
-
-    // Rows
-    sortedTeams.forEach((t, i) => {
-      const r = results[t];
-      html += `<tr>
-        <td style="border: 1px solid #ccc; padding: 8px; text-align: center; font-weight: bold;">${i + 1}</td>
-        <td style="border: 1px solid #ccc; padding: 8px; font-weight: bold;">${escapeHtml(t)}</td>`;
-
-      sortedTeams.forEach(opp => {
-        if (t === opp) {
-          html += `<td style="border: 1px solid #ccc; background: #e2e8f0;"></td>`;
-        } else {
-          const matchData = matchLookup[`${t}|${opp}`];
-          if (!matchData) {
-            html += `<td style="border: 1px solid #ccc; padding: 8px; text-align: center; color: #94a3b8;">-</td>`;
-          } else {
-            const m = matchData.m;
-            let cellContent = "";
-            let bg = "";
-            let cursor = "cursor: pointer;";
-
-            if (m.state === "final") {
-              const has = (v) => v !== "" && v != null && Number.isFinite(Number(v));
-              const myScore = matchData.isHome ? m.scoreA : m.scoreB;
-              const oppScore = matchData.isHome ? m.scoreB : m.scoreA;
-              const scored = has(myScore) && has(oppScore);
-              const meWin = scored && Number(myScore) !== Number(oppScore) ? Number(myScore) > Number(oppScore) : (m.winner ? (m.winner === "A") === matchData.isHome : null);
-              if (meWin === true) bg = "background: #f0fdf4; color: #16a34a;"; // Win green
-              else if (meWin === false) bg = "background: #fef2f2; color: #dc2626;"; // Loss red
-              else bg = "background: #fdfaf5; color: #d97706;"; // Draw orange
-
-              // 点数があれば「3 - 1」、勝敗のみなら ○ / ×
-              cellContent = scored ? `<b>${myScore}</b> - ${oppScore}` : (meWin === true ? "<b>○</b>" : meWin === false ? "<b>×</b>" : "△");
-            } else if (m.state === "playing" || m.state === "calling") {
-              bg = "background: #fffbeb; color: #d97706;";
-              cellContent = `試合中`;
-            } else {
-              cellContent = `<span style="font-size:10px; color:#64748b;">${fmtTime(m.scheduledStart) || ""}</span>`;
-            }
-
-            html += `<td class="league-cell" data-key="${matchKey(m)}" style="border: 1px solid #ccc; padding: 8px; text-align: center; ${bg} ${cursor}">
-                       ${cellContent}
-                     </td>`;
-          }
-        }
+    // 3) 星取表
+    const names = stand.map(r => r.team);
+    const find = (a, b) => event.matches.find(m => (m.teamA === a && m.teamB === b) || (m.teamA === b && m.teamB === a));
+    h += `<div class="lgSec"><b>📋 星取表</b><small>マスをタップで結果入力・修正</small></div><div class="lgCrossWrapA"><table class="lgCrossA"><thead><tr><th></th>`
+      + names.map(n => `<th>${nm(n)}</th>`).join("") + `</tr></thead><tbody>`;
+    names.forEach(a => {
+      h += `<tr><th>${nm(a)}</th>`;
+      names.forEach(b => {
+        if (a === b) { h += `<td class="self"></td>`; return; }
+        const m = find(a, b); if (!m) { h += `<td>-</td>`; return; }
+        const home = m.teamA === a, my = home ? m.scoreA : m.scoreB, op = home ? m.scoreB : m.scoreA, sc = has(my) && has(op);
+        let cls = "", txt;
+        if (m.state === "final") {
+          const r = m.draw || (!m.winner && sc && Number(my) === Number(op)) ? "d" : m.winner ? ((m.winner === "A") === home ? "w" : "l") : sc ? (Number(my) > Number(op) ? "w" : "l") : "d";
+          cls = r; txt = sc ? `${my}-${op}` : r === "w" ? "○" : r === "l" ? "×" : "△";
+        } else if (m.state === "playing" || m.state === "calling") { cls = "live"; txt = m.state === "playing" ? "試合中" : "招集"; }
+        else txt = `<small>第${m.matchNum || "?"}</small>`;
+        h += `<td class="league-cell ${cls}" data-key="${matchKey(m)}">${txt}</td>`;
       });
-
-      html += `<td style="border: 1px solid #ccc; padding: 8px; text-align: center; font-weight: bold; background: #eff6ff;">${r.pts}</td>
-               <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${r.gd > 0 ? '+' + r.gd : r.gd}</td>
-               <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${r.gf}</td>
-               <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${r.ga}</td>
-               </tr>`;
+      h += `</tr>`;
     });
+    h += `</tbody></table></div>`;
+    if (done.length) h += `<div class="small lgMoreNote">終わった試合の修正は、星取表のマスか右の一覧（すべて）から</div>`;
+    box.innerHTML = h;
 
-    html += `</tbody></table>`;
-    tableContainer.innerHTML = html;
-
-    // Attach click events to cells for entering results
-    const cells = tableContainer.querySelectorAll(".league-cell");
-    cells.forEach(el => {
-      el.onclick = () => {
-        const key = el.getAttribute("data-key");
-        if (key) {
-          selectMatch(key);
-          openResultModal(key);
-        }
-      };
+    box.querySelectorAll(".lgRow button").forEach(b => b.onclick = () => {
+      const key = b.closest(".lgRow").dataset.key, w = b.dataset.w;
+      selectedMatchKey = key;
+      if (w === "S") openResultModal(key); else quickLeague(key, w);
     });
-
-    return tableContainer;
+    box.querySelectorAll(".league-cell").forEach(c => c.onclick = () => { const k = c.dataset.key; selectedMatchKey = k; openResultModal(k); });
+    return box;
   }
 
   // ── Match buttons ────────────────────────────────────────────

@@ -307,6 +307,8 @@ body.fz-l .teamBox .tbText{font-size:20px;}
 .autoNote{font-size:13px;color:var(--muted);margin:-2px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .autoNote button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit;}
 /* 2種目を並べる */
+#viewerContent{overflow-x:hidden;}
+#panes{will-change:transform;}
 #panes.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;}
 #panes.two .card{margin-bottom:0;min-width:0;}
 #panes.two .sectionHead h2{font-size:20px;}
@@ -699,7 +701,7 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       btn.onclick = () => { userPickedEvent = true; currentEventId = ev.id; renderTabs(); renderCurrentEvent(); renderMyDay(); };
       tabs.appendChild(btn);
     }
-    tabs.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
+    tabs.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }
 
   // 並べて表示する数（横に広い画面のときだけ2）
@@ -1186,6 +1188,22 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     const p = paused ? 0 : Math.min(100, (Date.now() - rot.t0) / (sec * 1000) * 100);
     el("rotFill").style.setProperty("--p", p + "%");
   }
+  // 速い横スクロールのように: 今の画面が左へ流れ、次の種目が右から入ってくる
+  let sliding = false;
+  async function slideTo(render) {
+    const panes = el("panes");
+    if (sliding || !panes.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { render(); return; }
+    sliding = true;
+    try {
+      await panes.animate([{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(-105%)", opacity: 0.4 }],
+        { duration: 280, easing: "cubic-bezier(.5,0,.9,.4)" }).finished;
+      panes.style.transform = "translateX(105%)";
+      render();
+      await panes.animate([{ transform: "translateX(105%)", opacity: 0.4 }, { transform: "translateX(0)", opacity: 1 }],
+        { duration: 320, easing: "cubic-bezier(.1,.6,.3,1)" }).finished;
+    } catch {}
+    panes.style.transform = ""; sliding = false;
+  }
   el("rotPause").onclick = () => {
     if (Date.now() < rot.pausedUntil) rot.pausedUntil = 0; else rot.pausedUntil = Date.now() + 10 * 60 * 1000;
     rot.t0 = Date.now(); paintRot();
@@ -1204,8 +1222,7 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       const i = Math.max(0, evs.findIndex(e => e.id === currentEventId));
       currentEventId = evs[(i + cols) % evs.length].id;
       userPickedEvent = true; rot.t0 = Date.now();
-      renderTabs(); renderCurrentEvent(); renderMyDay();
-      el("bracket").scrollTop = 0; el("bracket2").scrollTop = 0;
+      slideTo(() => { renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracket").scrollTop = 0; el("bracket2").scrollTop = 0; });
     }
     paintRot();
   }, 1000);

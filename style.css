@@ -945,3 +945,51 @@ details[open] > summary { margin-bottom: 6px; }
   .sportCard .btnRemove { grid-column: 2; justify-self: end; min-height: 36px; padding: 4px 12px; }
   .sportLabel { display: none; }
 }
+
+/* ── リーグ戦（管理画面）── */
+.lgAdmin { display:flex; flex-direction:column; gap:8px; }
+.lgSec { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:16px; color:var(--navy); }
+.lgSec small { font-size:12px; color:var(--muted); }
+.lgCount { margin-left:auto; font-size:13px; font-weight:800; color:var(--muted); }
+.lgEmpty { padding:12px; text-align:center; background:#f0fdf4; border-radius:10px; font-weight:800; color:#166534; }
+.lgTodo { display:flex; flex-direction:column; gap:6px; }
+.lgRow { border:1.5px solid var(--border); border-radius:12px; padding:6px 8px; background:#fff; }
+.lgRow.playing { border-color:#fca5a5; background:#fff7f7; }
+.lgRow.calling { border-color:#fdba74; background:#fffaf3; }
+.lgMeta { font-size:12px; color:var(--muted); margin-bottom:4px; }
+.lgMeta b { color:var(--navy); }
+.lgMeta .mono { font-family:'Roboto Mono',ui-monospace,monospace; color:#2563eb; font-weight:700; }
+.lgSt { font-weight:800; color:#c2410c; }
+.lgBtns { display:grid; grid-template-columns: 1fr auto 1fr auto; gap:6px; align-items:stretch; }
+.lgBtns button { min-height:48px; border-radius:10px; font-weight:900; font-size:18px; line-height:1.1; padding:4px 6px; }
+.lgWin { background:#eff6ff; border:1.5px solid #93c5fd; color:#1e3a8a; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.lgWin small { font-size:11px; font-weight:700; color:#3b82f6; }
+.lgWin:hover, .lgWin:active { background:#dbeafe; }
+.lgDraw { background:#fefce8; border:1.5px solid #fde047; color:#854d0e; font-size:14px !important; }
+.lgMore { font-size:13px !important; font-weight:700 !important; }
+.lgMoreNote { color:var(--muted); }
+.lgStandA { width:100%; border-collapse:collapse; font-size:15px; background:#fff; border-radius:10px; overflow:hidden; }
+.lgStandA th { font-size:11px; color:var(--muted); padding:4px; border-bottom:1.5px solid var(--border); background:#f8fafc; }
+.lgStandA td { padding:7px 4px; text-align:center; border-bottom:1px solid #eef2f7; font-variant-numeric:tabular-nums; }
+.lgStandA .l { text-align:left; } .lgStandA .nm { font-weight:900; }
+.lgStandA .pt { font-weight:900; color:#1d4ed8; font-size:18px; }
+.lgStandA .rk { font-weight:900; } .lgStandA tr.r1 .rk { color:#b45309; }
+.lgCrossWrapA { overflow-x:auto; }
+.lgCrossA { border-collapse:collapse; font-size:14px; background:#fff; }
+.lgCrossA th, .lgCrossA td { border:1px solid var(--border2, #e2e8f0); padding:6px 8px; text-align:center; white-space:nowrap; min-width:44px; }
+.lgCrossA th { background:#f1f5f9; font-size:13px; }
+.lgCrossA td.league-cell { cursor:pointer; }
+.lgCrossA td.league-cell:hover { outline:2px solid #2563eb; outline-offset:-2px; }
+.lgCrossA td.self { background:#e2e8f0; }
+.lgCrossA td.w { background:#dcfce7; color:#166534; font-weight:900; }
+.lgCrossA td.l { background:#fee2e2; color:#991b1b; }
+.lgCrossA td.d { background:#fef9c3; color:#854d0e; }
+.lgCrossA td.live { background:#fff7ed; color:#c2410c; font-weight:800; }
+.lgCrossA small { color:#64748b; }
+@media (max-width: 640px) {
+  .lgBtns { grid-template-columns: 1fr auto 1fr; }
+  .lgMore { grid-column: 1 / -1; min-height:34px !important; }
+  .lgBtns button { font-size:16px; }
+}
+/* スマホのリーグ戦: 上の「結果入力」と同じ内容なので右の試合一覧は出さない */
+@media (max-width: 640px) { #eventView.isLeague #adminPanel { display: none; } }
