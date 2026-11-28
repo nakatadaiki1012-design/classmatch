@@ -27,6 +27,11 @@
   </header>
 
   <main class="wrap">
+    <div id="inputGuide" class="inputGuide hidden">
+      <b>✍️ 入力係モード</b>
+      <span>① 種目を選ぶ</span><span>② 試合をタップ</span><span>③ 勝ったクラスをタップ</span>
+      <small>まちがえたら、出てくる「↩ 元に戻す」を押す</small>
+    </div>
 
     <!-- ══════ SETUP & GENERATE (統合) ══════ -->
     <section class="card" id="setupView">
@@ -207,21 +212,33 @@
         <div class="lsHead"><b>📡 リアルタイム共有</b><span id="lsState" class="lsState">未設定</span></div>
 
         <div id="lsReady" class="hidden">
-          <div class="lsLead">このリンクを<b>1回だけ</b>生徒に送れば、結果を確定するたびに生徒の画面が<b>自動で更新</b>されます。</div>
-          <div class="lsRow">
-            <input id="lsLink" readonly aria-label="生徒用リンク" />
-            <button id="lsCopy" class="primary">📋 コピー</button>
-            <a id="lsOpen" class="lsOpen" target="_blank" rel="noopener">▶ 開く</a>
+          <div class="lsLead">役割ごとに<b>3種類のリンク</b>があります。渡す相手を間違えないよう、色で分けています。</div>
+          <div class="roleCards">
+            <div class="roleCard view">
+              <div class="rcHead"><span class="rcIcon">👀</span><b>見るだけ</b><small>生徒全員・保護者</small></div>
+              <div class="rcCan">結果とトーナメントツリーを見る。<b>入力はできません。</b></div>
+              <div class="lsRow">
+                <input id="lsLink" readonly aria-label="見るだけのリンク" />
+                <button id="lsCopy" class="primary">📋 コピー</button>
+                <a id="lsOpen" class="lsOpen" target="_blank" rel="noopener">▶ 開く</a>
+              </div>
+            </div>
+            <div class="roleCard input">
+              <div class="rcHead"><span class="rcIcon">✍️</span><b>入力係</b><small>結果を入れる生徒・コート担当</small></div>
+              <div class="rcCan">試合結果の入力と招集だけ。<b>組み合わせ・時間・設定は変えられません。</b></div>
+              <div class="lsRow"><button id="lsCopyInput" class="ghost">📋 入力係リンクをコピー</button></div>
+            </div>
+            <div class="roleCard admin">
+              <div class="rcHead"><span class="rcIcon">👩‍🏫</span><b>先生（管理）</b><small>運営の先生だけ</small></div>
+              <div class="rcCan">すべての操作（作り直し・組み合わせ・時間・共有の設定）。<b>生徒には送らないでください。</b></div>
+              <div class="lsRow"><button id="lsCopyTeacher" class="ghost">📋 先生用リンクをコピー</button></div>
+            </div>
           </div>
+          <div class="small roleNote">入力係・先生のリンクには入力の鍵が入っています。SNSなど誰でも見られる場所には貼らないでください。漏れたときは下の「共有コードを作り直す」で無効にできます。</div>
           <details class="lsMore" id="lsSignBox">
             <summary>📺 掲示用リンク（大きな画面に出しっぱなし）</summary>
             <div class="small">2種目を並べて表示し、10秒ごとに次の種目へ自動で切り替わります。プロジェクターや廊下のモニターに。画面に触るとしばらく止まります。</div>
             <div class="lsRow" style="margin-top:8px"><button id="lsCopySign" class="ghost">📋 掲示用リンクをコピー</button><a id="lsOpenSign" class="lsOpen" target="_blank" rel="noopener">▶ 開く</a></div>
-          </details>
-          <details class="lsMore" id="lsTeacherBox">
-            <summary>👩‍🏫 先生用リンク（ほかの先生も結果を入力できる）</summary>
-            <div class="small">コート担当の先生に送ると、それぞれのスマホから結果を入力でき、全員の画面と生徒の画面に反映されます。<b>入力の鍵が入っているので、生徒には送らないでください。</b></div>
-            <button id="lsCopyTeacher" class="ghost" style="margin-top:8px">📋 先生用リンクをコピー</button>
           </details>
           <details class="lsMore" id="lsClassBox">
             <summary>👤 クラス別リンク（開くと自分のクラスの予定が最初に出る）</summary>
@@ -473,6 +490,10 @@
             </div>
           </div>
 
+          <div id="firstHint" class="firstHint hidden print-hide">
+            <span>💡 <b>結果の入れ方</b>：試合の枠をタップ → 勝ったクラスをタップ（1回で確定）。まちがえたら「↩ 元に戻す」。</span>
+            <button id="firstHintClose" class="ghost small" aria-label="閉じる">わかった ×</button>
+          </div>
           <div class="bracketWrap">
             <div id="bracket"></div>
             <div id="timetable" class="hidden"></div>
@@ -607,6 +628,7 @@
       </div>
       <div class="emGuide" id="emGuide"></div>
       <div class="emTools">
+        <button id="emFill" class="small emFillBtn">🎫 抽選の結果を順番に入れる</button>
         <button id="emShuffle" class="ghost small">🎲 クラスを再抽選（シード枠の位置はそのまま）</button>
         <button id="emReset" class="ghost small">↩ 開いた時に戻す</button>
         <span id="emStats" class="emStats"></span>

@@ -116,7 +116,17 @@
   }
 
   // ── Navigation ──────────────────────────────────────────────
+  // ── 役割 ── 先生（すべて）／入力係（結果入力だけ）。入力係リンクで開いた端末は入力係になる
+  const ROLE_KEY = "cm_role";
+  let role = (() => { try { return localStorage.getItem(ROLE_KEY) === "input" ? "input" : "admin"; } catch { return "admin"; } })();
+  const isInput = () => role === "input";
+  function applyRole() {
+    document.body.classList.toggle("roleInput", isInput());
+    el("inputGuide")?.classList.toggle("hidden", !isInput());
+    const sp = document.querySelector("header.top h1 span"); if (sp) sp.textContent = isInput() ? "入力係" : "管理";
+  }
   function show(viewId) {
+    if (isInput() && viewId === "shareView") return;       // 入力係は共有・設定の画面を開けない
     for (const id of ["setupView", "shareView", "eventView"]) {
       const e = el(id);
       if (e) e.classList.add("hidden");
@@ -509,10 +519,10 @@
     return location.href.replace(/admin\.html.*$/, "") + "viewer.html?t=" + l.code + "#fb=" + FS.encodeConfig(cfg);
   }
   // 先生用リンク（結果入力を一緒にできる）。鍵を含むので生徒には送らない
-  function teacherLink() {
+  function teacherLink(r) {
     const l = liveCfg(), cfg = FS?.getConfig();
     if (!l?.code || !l?.secret || !cfg) return "";
-    return location.href.replace(/admin\.html.*$/, "") + "admin.html?t=" + l.code + "#fbk=" + FS.encodeConfig(cfg) + "." + l.secret;
+    return location.href.replace(/admin\.html.*$/, "") + "admin.html?t=" + l.code + (r === "input" ? "&role=input" : "") + "#fbk=" + FS.encodeConfig(cfg) + "." + l.secret;
   }
   // 掲示用: 2種目並べて10秒ごとに自動切替
   function signLink() {
@@ -569,6 +579,7 @@
   if (FS && el("lsRulesText")) el("lsRulesText").textContent = FS.RULES;
   const copyText = async (txt, okMsg) => { try { await navigator.clipboard.writeText(txt); toast(okMsg, "success", 2200); } catch { toast("コピーに失敗しました。手動でコピーしてください", "warn"); } };
   if (el("lsCopyRules")) el("lsCopyRules").onclick = () => copyText(FS.RULES, "ルールをコピーしました");
+  if (el("lsCopyInput")) el("lsCopyInput").onclick = () => { if (!requirePin()) return; copyText(teacherLink("input"), "入力係リンクをコピーしました（結果入力だけができます）"); };
   if (el("lsCopyTeacher")) el("lsCopyTeacher").onclick = () => { if (!requirePin()) return; copyText(teacherLink(), "先生用リンクをコピーしました（生徒には送らないでください）"); };
   if (el("lsCopySign")) el("lsCopySign").onclick = () => copyText(signLink(), "掲示用リンクをコピーしました");
   if (el("lsCopy")) el("lsCopy").onclick = () => copyText(liveLink(), "リンクをコピーしました。LINEなどで生徒に送ってください");
@@ -1100,6 +1111,7 @@
   let wizStep = 1;
   function showWizStep(n) {
     wizStep = Math.max(1, Math.min(4, n));
+    if (isInput()) wizStep = 4;                            // 入力係は種目の一覧だけ
     document.querySelectorAll(".wizPane").forEach(p => p.classList.toggle("show", Number(p.dataset.pane) === wizStep));
     document.querySelectorAll(".wizTabs .spStep").forEach(b => b.classList.toggle("current", Number(b.dataset.step) === wizStep));
     const prev = el("wizPrev"), next = el("wizNext");
@@ -2242,11 +2254,32 @@
 
     let selected = null;   // タップで選んでいるクラスの要素
     let dragged = null;    // ドラッグ中の要素
+    // 抽選順モード: クラスを全部外し、引いた順にタップすると第1試合の上の枠から順に入る
+    let fillMode = false, fillSlots = [];
+    const nextFillSlot = () => fillSlots.find(sl => !sl.querySelector(".dd-item")) || null;
+    const markNextFill = () => {
+      emList.querySelectorAll(".dd-slot.nextFill").forEach(x => x.classList.remove("nextFill"));
+      const n = fillMode ? nextFillSlot() : null;
+      if (n) { n.classList.add("nextFill"); n.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      el("emFill").textContent = fillMode ? "✔ 抽選順モードを終わる" : "🎫 抽選の結果を順番に入れる";
+      el("emFill").classList.toggle("on", fillMode);
+      document.querySelector(".emPoolLbl").innerHTML = fillMode
+        ? `🎫 まだ入れていないクラス <span>（引いた順にタップ）</span>`
+        : `📥 出場しないクラス <span>（ここに置いたクラスは試合に出ません）</span>`;
+    };
+    const fillTap = (chip) => {
+      if (chip.parentNode === emPool) { const n = nextFillSlot(); if (!n) return toast("空いている枠がありません", "info", 1500); n.appendChild(chip); }
+      else emPool.appendChild(chip);                          // 入れたクラスをタップ → 外す
+      refreshSlots(); markNextFill(); setGuide();
+      if (!emPool.querySelector(".dd-item")) { fillMode = false; markNextFill(); setGuide(); toast("全クラスを入れました。「この組み合わせで決定」を押してください", "success", 3000); }
+    };
     const guide = el("emGuide");
 
     const setGuide = () => {
       if (!guide) return;
-      guide.classList.toggle("active", !!selected);
+      guide.classList.toggle("active", !!selected || fillMode);
+      if (fillMode) { const left = emPool.querySelectorAll(".dd-item").length;
+        guide.innerHTML = `<b>🎫 抽選順モード</b> → 抽選で引いた順に、上のクラスを<b>タップ</b>（青い枠に入ります。あと ${left} クラス）　<span>まちがえたら、入れたクラスをタップで外せます</span>`; return; }
       guide.innerHTML = selected
         ? `<b>「${escapeHtml(formatTeamName(selected.dataset.team))}」を選択中</b> → 入れ替えたいクラス、または空き枠をタップ（もう一度タップで解除）`
         : `① 動かしたいクラスを<b>タップ</b> → ② 入れ替え先をタップ　<span>（パソコンはドラッグでもOK）</span>`;
@@ -2279,6 +2312,7 @@
       d.textContent = formatTeamName(teamName);
       d.onclick = (e) => {
         e.stopPropagation();
+        if (fillMode) return fillTap(d);
         if (!selected) return select(d);
         if (selected === d) return select(null);
         // 選択中のクラスと入れ替え
@@ -2336,6 +2370,15 @@
       toast("クラスを再抽選しました（まだ保存されていません）", "info", 2000);
     };
     if (el("emReset")) el("emReset").onclick = () => openEditMatchupsModal(isLoser);
+    el("emFill").onclick = () => {
+      select(null);
+      if (fillMode) { fillMode = false; markNextFill(); setGuide(); return; }
+      // いまクラスが入っている枠だけを使う（不戦勝の位置は変えない）
+      fillSlots = [...emList.querySelectorAll(".dd-slot")].filter(sl => sl.querySelector(".dd-item"));
+      fillSlots.forEach(sl => emPool.appendChild(sl.querySelector(".dd-item")));
+      [...emPool.querySelectorAll(".dd-item")].sort((a, b) => a.dataset.team.localeCompare(b.dataset.team, "ja", { numeric: true })).forEach(c => emPool.appendChild(c));
+      fillMode = true; refreshSlots(); markNextFill(); setGuide();
+    };
 
     // 試合カード（第n試合 時刻 コート）
     r1matches.forEach(m => {
@@ -2366,6 +2409,7 @@
 
     select(null);
     refreshSlots();
+    markNextFill();
     el("emTitle").textContent = `${currentEvent.sportName} ${currentEvent.gender === "M" ? "男子" : currentEvent.gender === "F" ? "女子" : "混合"}${isLoser ? "（裏トーナメント）" : ""}`;
     el("editMatchupsModal").classList.remove("hidden");
   }
@@ -3995,6 +4039,9 @@
     if (!code || !m || !FS) return;
     const cfg = FS.decodeConfig(m[1]);
     if (!cfg) return;
+    // リンクの種類でこの端末の役割が決まる（入力係リンク → 入力係、先生用リンク → 先生）
+    role = new URLSearchParams(location.search).get("role") === "input" ? "input" : "admin";
+    try { if (role === "input") localStorage.setItem(ROLE_KEY, "input"); else localStorage.removeItem(ROLE_KEY); } catch {}
     const cur = state.tournament.liveShare;
     if (cur?.code && cur.code !== code && state.events.length && !confirm("この端末の大会データを、共有されている大会に切り替えます。よろしいですか？")) return;
     FS.setConfig(cfg); _live.inited = false;
@@ -4003,9 +4050,14 @@
     takeSnap();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     history.replaceState(null, "", location.pathname);       // 鍵をアドレスバーに残さない
-    toast("共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
+    toast(role === "input" ? "入力係として参加しました。種目を選んで、試合をタップしてください" : "共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
   })();
+  // はじめての人向けの入れ方ヒント（「わかった」で以後は出さない）
+  try { if (!localStorage.getItem("cm_hint_done")) el("firstHint")?.classList.remove("hidden"); } catch {}
+  if (el("firstHintClose")) el("firstHintClose").onclick = () => { el("firstHint").classList.add("hidden"); try { localStorage.setItem("cm_hint_done", "1"); } catch {} };
   takeSnap();
+  applyRole();
+  if (isInput()) { show("setupView"); showWizStep(4); }
   renderLiveUI();
   if (liveActive()) { ensureLiveConn().catch(e => setLiveStatus("error", FS.explain(e))); scheduleLivePublish(1200); }
 

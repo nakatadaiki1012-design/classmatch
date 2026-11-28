@@ -32,6 +32,8 @@
     .bvName { fill: #0f172a; font-weight: 700; }
     .bvName.win { fill: #14532d; font-weight: 900; }
     .bvName.lose { fill: #9ca3af; font-weight: 500; }
+    .bvSeed { fill: #7c3aed; font-weight: 700; }
+    .bvName.lose .bvSeed { fill: #c4b5fd; }
     .bvName.tbd { fill: #94a3b8; font-weight: 500; }
     .bvScBox { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1; }
     .bvScBox.win { fill: #16a34a; stroke: #15803d; }
@@ -220,11 +222,14 @@
     const nameMax = (cardW - scoreW - 22) / (nameFs * 1.06);
     const tfs = Math.max(9.5, capFs * 0.9), tagW = tfs * 4.2, tagH = tfs + 6;
     // 見出し: [試合番号, 時刻, コート] を入る分だけ（コート → 時刻 の順に省く。試合番号は残す）
-    const headerParts = (m, prefix, avail) => {
+    const headerParts = (m, prefix, avail, live) => {
       const n = m.matchNum ? `第${m.matchNum}試合` : "", ns = m.matchNum ? `第${m.matchNum}` : "", t = fmtTime(m.scheduledStart), c = m.court ? m.court + "コート" : "", c1 = m.court || "";
       const P = prefix ? [["hn", prefix]] : [];
       const v = [[["hn", n], ["ht", t], ["hc", c]], [["hn", n], ["ht", t], ["hc", c1]], [["hn", n], ["ht", t]], [["hn", ns], ["ht", t], ["hc", c1]], [["hn", ns], ["ht", t]], [["ht", t]], [["hn", n]]]
+        .concat(live ? [] : [])
         .map(parts => P.concat(parts.filter(x => x[1])));
+      // 試合中・招集中のカードは、時刻より「第n試合」を優先して残す（呼び出しで使う番号）
+      if (live) { const iT = v.findIndex(x => x.length === 1 && x[0][0] === "ht"); if (iT >= 0) v.splice(iT, 1, [["hn", n]], [["hn", ns]]); }
       const w = (parts) => textUnits(parts.map(x => x[1]).join(" ")) * capFs * 1.15;
       const hit = v.find(x => w(x) <= avail) || v[v.length - 1];
       hit.fit = w(hit) > avail ? avail : 0;   // 入りきらない時は文字幅を詰めて必ず枠内に収める
@@ -249,7 +254,7 @@
       g.append(el("path", { d: `M${x + 1} ${y + capRow} V${y + 8} Q${x + 1} ${y + 1} ${x + 8} ${y + 1} H${x + cardW - 8} Q${x + cardW - 1} ${y + 1} ${x + cardW - 1} ${y + 8} V${y + capRow} Z`, class: "bvHdr" }));
       g.append(el("line", { x1: x + 1, x2: x + cardW - 1, y1: y + capRow, y2: y + capRow, class: "bvSep" }));
       const avail = cardW - 14 - (tagKind ? tagW + 6 : 0);
-      g.append(headerText(x + 7, y + capRow / 2 + 1, headerParts(m, prefix, avail)));
+      g.append(headerText(x + 7, y + capRow / 2 + 1, headerParts(m, prefix, avail, !!tagKind)));
       if (tagKind) {
         const ty = y + (capRow - tagH) / 2;
         g.append(el("rect", { x: x + cardW - tagW - 6, y: ty, width: tagW, height: tagH, rx: tagH / 2, class: "bvTag " + tagKind }));
@@ -271,7 +276,12 @@
         // 相手が未定なら「第○試合の勝者」（どの試合の勝ち上がりかを示す）
         const feeder = !team && matches.find(x => x.nextMatchKey === key && x.nextSlot === side && !x.isBye && x.matchNum);
         const label = team ? fit(teamLabel(team), nameMax) : feeder ? fit(textUnits(`第${feeder.matchNum}試合の勝者`) <= nameMax / 0.86 ? `第${feeder.matchNum}試合の勝者` : `第${feeder.matchNum}勝者`, nameMax / 0.86) : "未定";
-        g.append(el("text", { x: x + 11, y: ry + rowH / 2 + 1, class: `bvName ${cls}` + (team ? "" : " tbd"), "font-size": team ? nameFs : fs * 0.86 }, label));
+        const nameEl = el("text", { x: x + 11, y: ry + rowH / 2 + 1, class: `bvName ${cls}` + (team ? "" : " tbd"), "font-size": team ? nameFs : fs * 0.86 }, label);
+        // 1回戦が不戦勝（シード）で上がってきたクラスに小さく「シード」
+        if (team && m.round === 2 && !m.isLoserMatch && textUnits(label) + 2.3 <= (cardW - 22 - ((score != null && score !== "") ? scoreW : 0)) / (nameFs * 1.06)
+          && matches.some(x => x.nextMatchKey === key && x.nextSlot === side && x.isBye))
+          nameEl.append(el("tspan", { class: "bvSeed", dx: 6, "font-size": fs * 0.62 }, "シード"));
+        g.append(nameEl);
         if (score != null && score !== "") {
           const bx = x + cardW - scoreW - 4, bh = rowH - 6;
           g.append(el("rect", { x: bx, y: ry + 3, width: scoreW, height: bh, rx: 5, class: `bvScBox ${cls}` }));
