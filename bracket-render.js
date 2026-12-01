@@ -120,8 +120,10 @@
     // スマホかどうかは画面（端末）の幅で判断する。表を置く枠の幅で判断すると、
     // 試合リストの開閉などで形が変わってしまうため
     const narrow = typeof window !== "undefined" ? window.innerWidth < 600 : !!(opt.maxWidth && opt.maxWidth < 600);
+    // 横型の両側型は幅が要る。縦向きタブレット（〜900px）で大きな大会だと字が小さくなるので片側型にする
+    const roomy = typeof window !== "undefined" ? window.innerWidth >= 900 : true;
     // 両側型: 縦型は常に（横幅を半分にできる）、横型はスマホ以外で
-    const mirrored = opt.mirror !== false && rounds >= 3 && r1count >= 4 && (V || !narrow);   // opt.mirror=false: 片側型に固定（2種目を並べるとき）
+    const mirrored = opt.mirror !== false && rounds >= 3 && r1count >= 4 && (V || (!narrow && (roomy || r1count <= 4)));   // opt.mirror=false: 片側型に固定（2種目を並べるとき）
 
     // ── サイズ ───────────────────────────────────────
     const names = [];

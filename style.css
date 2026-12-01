@@ -665,7 +665,7 @@ details[open] > summary { margin-bottom: 6px; }
 .mlRow.done { background: #f8fafc; color: var(--muted); }
 .mlRow.notReady { opacity: .55; }
 .mlTime { font-family: ui-monospace, monospace; font-size: 13px; font-weight: 700; color: var(--navy); line-height: 1.1; }
-.mlTime small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; }
+.mlTime small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .mlTeams { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mlTeams i { font-style: normal; font-size: 11px; color: var(--subtle); margin: 0 3px; font-weight: 500; }
 .mlTeams .w { color: #15803d; }
@@ -896,7 +896,7 @@ details[open] > summary { margin-bottom: 6px; }
 .cbTitle { width:100%; font-weight:800; font-size:13px; color:var(--muted); }
 .cbCourt { flex:1 1 260px; display:grid; grid-template-columns:auto 1fr; gap:4px 8px; background:#fff; border:1.5px solid var(--border); border-radius:12px; padding:8px; }
 .cbName { grid-row:span 2; font-size:24px; font-weight:900; color:var(--navy); align-self:center; text-align:center; min-width:44px; }
-.cbName small { display:block; font-size:10px; color:var(--muted); }
+.cbName small { display:block; font-size:11.5px; color:var(--muted); }
 .cbItem { display:grid; grid-template-columns:auto 1fr; gap:0 8px; text-align:left; padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:#f8fafc; min-height:44px; cursor:pointer; }
 .cbItem b { grid-column:1 / -1; font-size:16px; }
 .cbItem .cbSt { font-weight:800; font-size:12px; }
@@ -1027,3 +1027,24 @@ body.roleInput .wizMore { display:none !important; }
 .dd-slot.nextFill { outline:3px solid #2563eb; outline-offset:1px; background:#dbeafe !important; animation:nextFillPulse 1s ease-in-out infinite; }
 @keyframes nextFillPulse { 50% { outline-color:#93c5fd; } }
 .firstHint { display:flex; align-items:center; gap:8px; justify-content:space-between; flex-wrap:wrap; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:6px 10px; margin-bottom:8px; font-size:13px; } .firstHint.hidden { display:none; } body.roleInput .firstHint { display:none; }
+
+/* ── どの大きさの画面でも読める最小サイズ ── */
+small { font-size: max(0.85em, 11.5px); }
+.statusBadge { font-size: 12px !important; }
+.wizTabs .spStep { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 360px) {
+  .wizTabs { gap: 3px; }
+  .wizTabs .spStep { font-size: 12px; padding-left: 2px; padding-right: 2px; }
+  header.top h1 { font-size: 16px; }
+  .nav button { padding: 6px 8px; font-size: 13px; }
+}
+/* 大きなタブレット・PCでは文字を少し大きく */
+@media (min-width: 1100px) {
+  .mlRow { font-size: 15px; }
+  .cbItem b { font-size: 17px; }
+}
+.cbItem .cbNo { white-space: normal; overflow-wrap: anywhere; }
+.cbItem { min-width: 0; }
+.autoCallOpt { justify-content: flex-start; text-align: left; }
+.autoCallOpt input { flex: 0 0 auto; }
+.autoCallOpt { flex-direction: row !important; align-items: center !important; gap: 8px !important; }

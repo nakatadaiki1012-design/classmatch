@@ -124,6 +124,12 @@
     document.body.classList.toggle("roleInput", isInput());
     el("inputGuide")?.classList.toggle("hidden", !isInput());
     const sp = document.querySelector("header.top h1 span"); if (sp) sp.textContent = isInput() ? "入力係" : "管理";
+    if (el("btnQuitInput")) el("btnQuitInput").onclick = () => {
+      if (!confirm("入力係をやめて、見るだけの画面に戻りますか？")) return;
+      try { localStorage.removeItem(ROLE_KEY); } catch {}
+      const l = liveCfg(), cfg = FS?.getConfig();
+      location.href = location.pathname.replace(/admin\.html$/, "") + "viewer.html" + (l?.code && cfg ? "?t=" + l.code + "#fb=" + FS.encodeConfig(cfg) : "");
+    };
   }
   function show(viewId) {
     if (isInput() && viewId === "shareView") return;       // 入力係は共有・設定の画面を開けない
@@ -398,7 +404,7 @@
   // スナップショット共有リンク（Firebaseを使わない場合）。共有画面を開いたときだけ作る
   function updateLiveShareBanner() {
     const lsLink = el("liveShareLink");
-    if (lsLink) lsLink.value = location.href.replace(/admin\.html.*$/, "") + "viewer.html#share=" + encodeShare(state);
+    if (lsLink) lsLink.value = location.href.replace(/admin\.html.*$/, "") + "viewer.html#share=" + encodeShare(viewerSafe());
     const tsEl = el("liveShareTime");
     const ts = state.tournament?.updatedAt;
     if (tsEl) tsEl.textContent = ts ? "作成時点: " + new Date(ts).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -566,6 +572,7 @@
           cl.querySelectorAll(".lsClassBtn").forEach(b => b.onclick = () => copyText(withClass(b.dataset.c), `${b.dataset.c} 用のリンクをコピーしました`));
         }
       }
+      renderPassUI();
       if (el("lsToggle")) el("lsToggle").textContent = on ? "⏸ 共有を停止" : "▶ 共有を再開";
       if (el("lsRepublish")) el("lsRepublish").disabled = !on;
     }
@@ -579,6 +586,37 @@
   if (FS && el("lsRulesText")) el("lsRulesText").textContent = FS.RULES;
   const copyText = async (txt, okMsg) => { try { await navigator.clipboard.writeText(txt); toast(okMsg, "success", 2200); } catch { toast("コピーに失敗しました。手動でコピーしてください", "warn"); } };
   if (el("lsCopyRules")) el("lsCopyRules").onclick = () => copyText(FS.RULES, "ルールをコピーしました");
+  // ── 体育委員の入力パスコード（先生が設定）──
+  function renderPassUI() {
+    const l = liveCfg(), stEl = el("lsPassState"); if (!stEl) return;
+    const on = !!l?.passHash;
+    stEl.innerHTML = on ? `✅ 設定済み${l.passHint ? `（<b>${escapeHtml(l.passHint)}</b>）` : ""}。体育委員にパスコードを伝えてください` : "未設定（体育委員はまだ入力できません）";
+    stEl.classList.toggle("ok", on);
+    el("lsPassClear")?.classList.toggle("hidden", !on);
+    if (el("lsPassSet")) el("lsPassSet").textContent = on ? "変更" : "設定";
+  }
+  if (el("lsPassSet")) el("lsPassSet").onclick = async () => {
+    const pass = (el("lsPass").value || "").trim();
+    if (pass.length < 6) return toast("パスコードは6文字以上にしてください（短いと当てられてしまいます）", "warn", 3500);
+    if (!liveActive()) return toast("先にリアルタイム共有を開始してください", "warn", 3000);
+    if (!requirePin()) return;
+    const l = liveCfg(), b = el("lsPassSet"); b.disabled = true;
+    try {
+      await ensureLiveConn();
+      l.passHash = await FS.setPasscode(l.code, l.secret, pass, l.passHash);
+      l.passHint = pass;                  // この端末（先生）の画面にだけ表示。生徒用データには入らない
+      el("lsPass").value = ""; saveState(); renderPassUI();
+      toast("パスコードを設定しました。前のパスコードはもう使えません", "success", 3500);
+    } catch (e) { toast("設定できませんでした：" + FS.explain(e), "error", 5000); }
+    finally { b.disabled = false; }
+  };
+  if (el("lsPassClear")) el("lsPassClear").onclick = async () => {
+    if (!requirePin()) return;
+    if (!confirm("パスコードを無効にします。体育委員は新しく入力係になれなくなります（すでに入力係の端末はそのまま使えます）。よろしいですか？")) return;
+    const l = liveCfg();
+    try { await ensureLiveConn(); await FS.clearPasscode(l.code, l.secret, l.passHash); delete l.passHash; delete l.passHint; saveState(); renderPassUI(); toast("パスコードを無効にしました", "info", 2500); }
+    catch (e) { toast("できませんでした：" + FS.explain(e), "error", 5000); }
+  };
   if (el("lsCopyInput")) el("lsCopyInput").onclick = () => { if (!requirePin()) return; copyText(teacherLink("input"), "入力係リンクをコピーしました（結果入力だけができます）"); };
   if (el("lsCopyTeacher")) el("lsCopyTeacher").onclick = () => { if (!requirePin()) return; copyText(teacherLink(), "先生用リンクをコピーしました（生徒には送らないでください）"); };
   if (el("lsCopySign")) el("lsCopySign").onclick = () => copyText(signLink(), "掲示用リンクをコピーしました");
@@ -625,7 +663,7 @@
   if (el("lsNewCode")) el("lsNewCode").onclick = () => {
     if (!requirePin()) return;
     if (!confirm("共有コードを作り直します。これまでのリンクには更新が届かなくなります（新しいリンクを配り直します）。よろしいですか？")) return;
-    state.tournament.liveShare = { enabled: true, code: FS.makeCode(), secret: FS.makeSecret() };
+    state.tournament.liveShare = { enabled: true, code: FS.makeCode(), secret: FS.makeSecret() };   // パスコードも消える（新しいコードで設定し直す）
     saveState(); scheduleLivePublish(0); renderLiveUI();
   };
   if (el("lsRemove")) el("lsRemove").onclick = () => {
@@ -1048,6 +1086,12 @@
   }
 
   // ── Share ────────────────────────────────────────────────────
+  // 生徒に渡すデータ: 管理PIN・共有の鍵・パスコード・Webhook は含めない
+  function viewerSafe() {
+    if (window.FirebaseSync) return window.FirebaseSync.publicState(state);
+    const c = JSON.parse(JSON.stringify(state)); const t = c.tournament || {};
+    delete t.adminPin; delete t.liveShare; delete t.webhookUrl; return c;
+  }
   function encodeShare(obj) {
     return btoa(unescape(encodeURIComponent(JSON.stringify(obj))))
       .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -1657,10 +1701,9 @@
   // Share
   el("btnMakeShare").onclick = () => {
     if (!requirePin()) return;
-    const code = encodeShare(state);
     const base = location.href.replace(/admin\.html.*$/, "");
-    el("viewerLink").value = `${base}viewer.html#share=${code}`;
-    el("shareCode").value = code;
+    el("viewerLink").value = `${base}viewer.html#share=${encodeShare(viewerSafe())}`;   // 生徒用: PIN・鍵は入れない
+    el("shareCode").value = encodeShare(state);                                         // 先生の別端末へのコピー用（PINで確認）
     statusBar.textContent = "status: share ready";
   };
   // ライブリンクのコピー＆viewer自動更新

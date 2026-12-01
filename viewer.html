@@ -306,6 +306,31 @@ body.fz-l .teamBox .tbText{font-size:20px;}
 .ns .stTag{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:800;}
 .autoNote{font-size:13px;color:var(--muted);margin:-2px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .autoNote button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit;}
+/* どの画面でも読める最小サイズ */
+small{font-size:max(.85em,11.5px);}
+.lgCrossT small{font-size:12px;}
+@media(max-width:360px){
+  #segView button,#segOrient button,#segFont button,#segCols button,#segRotate button{padding-left:8px;padding-right:8px;}
+  .tabBtn{font-size:14px;padding:6px 10px;}
+}
+/* 大きなタブレット・プロジェクターでは全体を少し大きく */
+@media(min-width:1100px){
+  .mcRow{font-size:20px;} .mcHead{font-size:14px;}
+  .lgStand{font-size:17px;} .lgStand td.pt{font-size:20px;}
+  .mdMain{font-size:18px;}
+}
+/* 体育委員のパスコード */
+.scorerBtn{border:2px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:800;border-radius:10px;padding:8px 14px;font-size:14px;font-family:inherit;cursor:pointer;min-height:42px;}
+.passDlg{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+.passDlg.hidden{display:none;}
+.passCard{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.3);}
+.passCard h3{margin:0;font-size:20px;color:var(--navy);}
+.passCard p{margin:0;font-size:14px;color:var(--muted);}
+.passCard input{font-size:22px;padding:10px 12px;border:2px solid var(--border);border-radius:10px;letter-spacing:2px;font-family:inherit;}
+.passErr{color:#dc2626;font-size:13px;min-height:1em;font-weight:700;}
+.passBtns{display:flex;gap:8px;justify-content:flex-end;}
+.passBtns button{min-height:44px;padding:0 16px;border-radius:10px;font-weight:800;font-size:15px;font-family:inherit;border:1px solid var(--border);background:#fff;cursor:pointer;}
+.passBtns #passOk{background:#1d4ed8;color:#fff;border-color:#1d4ed8;}
 /* 2種目を並べる */
 #viewerContent{overflow-x:hidden;}
 #panes{will-change:transform;}
@@ -402,6 +427,8 @@ body.fz-l .teamBox .tbText{font-size:20px;}
               <button data-v="0">切</button><button data-v="10">10秒</button><button data-v="20">20秒</button><button data-v="30">30秒</button>
             </div>
             <button id="btnFull" class="iconBtn wide" type="button">⛶ 全画面</button></div>
+          <div class="setRow hidden" id="scorerRow"><span class="setLbl">体育委員</span>
+            <button id="btnScorer" class="scorerBtn" type="button">✍️ 結果を入力する（パスコード）</button></div>
           <div class="setRow"><span class="setLbl">文字</span>
             <div class="seg" id="segFont" role="group" aria-label="文字の大きさ">
               <button data-v="s">小</button><button data-v="m">中</button><button data-v="l">大</button>
@@ -420,6 +447,16 @@ body.fz-l .teamBox .tbText{font-size:20px;}
       </div>
     </div>
   </main>
+  <!-- 体育委員: パスコードを入れて入力係になる -->
+  <div id="passDlg" class="passDlg hidden" role="dialog" aria-modal="true" aria-labelledby="passTtl">
+    <form id="passForm" class="passCard">
+      <h3 id="passTtl">✍️ 結果を入力する</h3>
+      <p>先生から聞いた<b>パスコード</b>を入れてください。</p>
+      <input id="passIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="パスコード" />
+      <div id="passErr" class="passErr"></div>
+      <div class="passBtns"><button type="button" id="passCancel">やめる</button><button type="submit" id="passOk">入力画面へ</button></div>
+    </form>
+  </div>
 
 <script src="firebase-sync.js"></script>
 <script src="bracket-render.js"></script>
@@ -536,7 +573,8 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     lu.style.color = age != null && age > 15 * 60 * 1000 && fbInfo.connected !== false ? "#fde68a" : "";
   }
   async function startFirebase(code, cfg) {
-    mode = "fb"; fbInfo.code = code;
+    mode = "fb"; fbInfo.code = code; fbInfo.cfg = cfg;
+    el("scorerRow").classList.remove("hidden");
     const CK = "cm_viewer_cache_" + code;
     // 直前のデータがあれば先に表示（回線が遅くても空白にしない）
     try { const c = JSON.parse(localStorage.getItem(CK) || "null"); if (c && c.state) { state = c.state; fbInfo.pubAt = c.pubAt; fbInfo.hasData = true; renderAll(); } } catch {}
@@ -1173,6 +1211,24 @@ body.fz-l .teamBox .tbText{font-size:20px;}
     wrap.innerHTML = h + `<details class="lgCross"${window.innerWidth >= 700 ? " open" : ""}><summary>▾ 星取表（対戦結果の一覧）</summary><div class="lgCrossWrap">${x}</div></details>`;
     return wrap;
   }
+
+  // ── 体育委員: パスコードで入力係になる ──
+  function openPass() { el("passErr").textContent = ""; el("passIn").value = ""; el("passDlg").classList.remove("hidden"); setTimeout(() => el("passIn").focus(), 50); }
+  el("btnScorer").onclick = openPass;
+  el("passCancel").onclick = () => el("passDlg").classList.add("hidden");
+  el("passForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const pass = el("passIn").value.trim(), ok = el("passOk");
+    if (!pass) { el("passErr").textContent = "パスコードを入れてください"; return; }
+    ok.disabled = true; ok.textContent = "確認中…";
+    try {
+      const secret = await FirebaseSync.unlockWithPasscode(fbInfo.code, pass);
+      if (!secret) { el("passErr").textContent = "パスコードがちがいます"; return; }
+      location.href = location.pathname.replace(/viewer\.html$/, "") + "admin.html?t=" + encodeURIComponent(fbInfo.code)
+        + "&role=input#fbk=" + FirebaseSync.encodeConfig(fbInfo.cfg) + "." + secret;
+    } catch (err) { el("passErr").textContent = "確認できませんでした（通信を確認してください）"; }
+    finally { ok.disabled = false; ok.textContent = "入力画面へ"; }
+  };
 
   // ── 種目の自動切替（掲示用）────────────────────
   const rot = { t0: Date.now(), pausedUntil: 0 };

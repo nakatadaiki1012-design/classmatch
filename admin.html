@@ -31,6 +31,7 @@
       <b>✍️ 入力係モード</b>
       <span>① 種目を選ぶ</span><span>② 試合をタップ</span><span>③ 勝ったクラスをタップ</span>
       <small>まちがえたら、出てくる「↩ 元に戻す」を押す</small>
+      <button id="btnQuitInput" class="ghost small">入力係をやめる</button>
     </div>
 
     <!-- ══════ SETUP & GENERATE (統合) ══════ -->
@@ -224,9 +225,14 @@
               </div>
             </div>
             <div class="roleCard input">
-              <div class="rcHead"><span class="rcIcon">✍️</span><b>入力係</b><small>結果を入れる生徒・コート担当</small></div>
-              <div class="rcCan">試合結果の入力と招集だけ。<b>組み合わせ・時間・設定は変えられません。</b></div>
-              <div class="lsRow"><button id="lsCopyInput" class="ghost">📋 入力係リンクをコピー</button></div>
+              <div class="rcHead"><span class="rcIcon">✍️</span><b>体育委員（入力係）</b><small>パスコードで入力</small></div>
+              <div class="rcCan">体育委員は<b>上の「見るだけ」リンク</b>を開き、<b>「✍️ 結果を入力する」→ パスコード</b>で入力係になります。結果の入力と招集だけができ、組み合わせ・時間・設定は変えられません。</div>
+              <div class="passRow">
+                <input id="lsPass" type="text" inputmode="text" autocomplete="off" maxlength="20" placeholder="パスコード（6文字以上）" aria-label="入力パスコード" />
+                <button id="lsPassSet" class="primary">設定</button>
+              </div>
+              <div id="lsPassState" class="small passState">未設定（体育委員はまだ入力できません）</div>
+              <button id="lsPassClear" class="ghost small hidden">パスコードを無効にする</button>
             </div>
             <div class="roleCard admin">
               <div class="rcHead"><span class="rcIcon">👩‍🏫</span><b>先生（管理）</b><small>運営の先生だけ</small></div>

@@ -10,17 +10,34 @@
   const APP_NAME = "classmatch";
 
   // Realtime Database のセキュリティルール（管理者の鍵を持つ人だけが書き込める）
+  // Realtime Database のセキュリティルール
+  // ・public（結果）は誰でも読めるが、書けるのは「鍵（secret）」を知っている端末だけ
+  //   書くときは同じ更新の中で auth/k（鍵）と auth/ts（サーバー時刻 now）も書く。
+  //   auth は読めないので、鍵を知らない人は public を書き換えられない
+  // ・keys/{パスコードのハッシュ} に鍵を置く。パスコードを知っている人だけがその場所を読めて、鍵を受け取れる
   const RULES = `{
   "rules": {
     "tournaments": {
       "$code": {
-        ".read": false,
-        "secret": { ".read": false },
+        "secret": {
+          ".read": false,
+          ".write": "!data.exists() || data.val() === newData.val()"
+        },
+        "auth": {
+          ".read": false,
+          ".write": "newData.child('k').val() === (data.parent().child('secret').exists() ? data.parent().child('secret').val() : newData.parent().child('secret').val())"
+        },
         "public": {
           ".read": true,
-          ".validate": "newData.hasChildren(['tournament'])"
+          ".write": "newData.parent().child('auth/ts').val() === now && newData.parent().child('auth/k').val() === newData.parent().child('secret').val()",
+          ".validate": "!newData.exists() || newData.hasChildren(['tournament'])"
         },
-        ".write": "!data.child('secret').exists() || data.child('secret').val() === newData.child('secret').val()"
+        "keys": {
+          "$h": {
+            ".read": true,
+            ".write": "newData.parent().parent().child('auth/ts').val() === now && newData.parent().parent().child('auth/k').val() === newData.parent().parent().child('secret').val()"
+          }
+        }
       }
     }
   }
@@ -150,7 +167,38 @@
   function publish(code, secret, state) {
     const pub = publicState(state);
     pub.pubAt = window.firebase.database.ServerValue.TIMESTAMP;   // サーバー時刻（端末の時計に依存しない）
-    return need().ref("tournaments/" + code).update({ secret, public: pub });
+    const TS = window.firebase.database.ServerValue.TIMESTAMP;
+    return need().ref("tournaments/" + code).update({ secret, public: pub, "auth/k": secret, "auth/ts": TS });
+  }
+
+  // ── 体育委員の入力パスコード ──
+  // パスコードから場所の名前（ハッシュ）を作る。大会ごとに違う値になるよう共有コードも混ぜる
+  async function passHash(code, pass) {
+    const txt = "classmatch:" + code + ":" + String(pass || "").trim();
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+    return Array.from(new Uint8Array(buf), x => x.toString(16).padStart(2, "0")).join("");
+  }
+  // 先生: パスコードを設定（前のパスコードは使えなくする）
+  async function setPasscode(code, secret, pass, oldHash) {
+    const h = await passHash(code, pass);
+    const TS = window.firebase.database.ServerValue.TIMESTAMP;
+    const upd = { secret, "auth/k": secret, "auth/ts": TS };
+    upd["keys/" + h] = secret;
+    if (oldHash && oldHash !== h) upd["keys/" + oldHash] = null;
+    await need().ref("tournaments/" + code).update(upd);
+    return h;
+  }
+  async function clearPasscode(code, secret, oldHash) {
+    if (!oldHash) return;
+    const TS = window.firebase.database.ServerValue.TIMESTAMP;
+    await need().ref("tournaments/" + code).update({ secret, "auth/k": secret, "auth/ts": TS, ["keys/" + oldHash]: null });
+  }
+  // 体育委員: パスコードが合っていれば鍵が返る（違えば null）
+  async function unlockWithPasscode(code, pass) {
+    const h = await passHash(code, pass);
+    const snap = await need().ref("tournaments/" + code + "/keys/" + h).once("value");
+    const v = snap.val();
+    return typeof v === "string" && v ? v : null;
   }
 
   // 生徒側: 公開データの購読。返り値は購読解除関数
@@ -180,7 +228,7 @@
   }
 
   window.FirebaseSync = {
-    RULES, init, publish, subscribe, onConnection, onServerOffset, publicState,
+    RULES, init, publish, subscribe, passHash, setPasscode, clearPasscode, unlockWithPasscode, onConnection, onServerOffset, publicState,
     getConfig, setConfig, clearConfig, parseConfigText, encodeConfig, decodeConfig, validate,
     makeCode, makeSecret, explain, get connected() { return !!db; },
     // 後方互換: 以前のコードが参照していた enabled / save は使わない
