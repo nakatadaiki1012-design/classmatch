@@ -33,6 +33,8 @@
     .bvName.win { fill: #14532d; font-weight: 900; }
     .bvName.lose { fill: #9ca3af; font-weight: 500; }
     .bvSeed { fill: #7c3aed; font-weight: 700; }
+    .bvRef { fill: #92400e; font-weight: 700; dominant-baseline: central; }
+    .bvRef.mine { fill: #422006; font-weight: 900; }
     .bvName.lose .bvSeed { fill: #c4b5fd; }
     .bvName.tbd { fill: #94a3b8; font-weight: 500; }
     .bvScBox { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1; }
@@ -155,7 +157,10 @@
     const expScale = opt.maxWidth ? Math.max(MIN_SCALE, Math.min(MAX_SCALE, opt.maxWidth / estW)) : 1;
     const capFs = Math.min(fs * 0.85, Math.max(10.5, fs * 0.74, 9.5 / expScale));
     const capRow = Math.round(capFs + 8);                 // カード内の見出し帯
-    const boxH = capRow + cardH;
+    // 審判（opt.refOf(m) が名前の配列を返す）があれば、カードの下に1行足す
+    const refOf = (m) => { try { return (opt.refOf && opt.refOf(m)) || []; } catch { return []; } };
+    const refH = opt.refOf && matches.some(m => m.state !== "final" && !m.isBye && refOf(m).length) ? Math.round(capFs + 7) : 0;
+    const boxH = capRow + cardH + refH;
     const headFs = Math.max(12, fs * 0.86, 11 / expScale);
 
     // ── 位置 ─────────────────────────────────────────
@@ -268,7 +273,7 @@
         const won = m.winner === side;
         const cls = won ? "win" : (m.winner ? "lose" : "");
         const mine = opt.highlightTeam && team === opt.highlightTeam;
-        const bottom = i === 1;
+        const bottom = i === 1 && !refH;
         const bgD = (fill) => el("path", { d: bottom
           ? `M${x + 1} ${ry} H${x + cardW - 1} V${ry + rowH - 8} Q${x + cardW - 1} ${ry + rowH - 1} ${x + cardW - 8} ${ry + rowH - 1} H${x + 8} Q${x + 1} ${ry + rowH - 1} ${x + 1} ${ry + rowH - 8} Z`
           : `M${x + 1} ${ry} H${x + cardW - 1} V${ry + rowH} H${x + 1} Z`, class: fill });
@@ -291,6 +296,18 @@
         }
       });
       g.append(el("line", { x1: x + 1, x2: x + cardW - 1, y1: top + rowH, y2: top + rowH, class: "bvSep" }));
+      if (refH) {
+        const ry = top + cardH, refs = m.state !== "final" ? refOf(m) : [];
+        g.append(el("line", { x1: x + 1, x2: x + cardW - 1, y1: ry, y2: ry, class: "bvSep" }));
+        if (refs.length) {
+          const mineRef = opt.highlightTeam && refs.includes(opt.highlightTeam);
+          if (mineRef) g.append(el("path", { d: `M${x + 1} ${ry} H${x + cardW - 1} V${ry + refH - 8} Q${x + cardW - 1} ${ry + refH - 1} ${x + cardW - 8} ${ry + refH - 1} H${x + 8} Q${x + 1} ${ry + refH - 1} ${x + 1} ${ry + refH - 8} Z`, class: "bvMineBg" }));
+          const maxU = (cardW - 14) / (capFs * 1.06);
+          let txt = "審判 " + refs.map(teamLabel).join("・");
+          if (textUnits(txt) > maxU) txt = "審 " + refs.map(teamLabel).join("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
+          g.append(el("text", { x: x + 7, y: ry + refH / 2 + 1, class: "bvRef" + (mineRef ? " mine" : ""), style: `font-size:${capFs}px` }, fit(txt, maxU)));
+        }
+      }
       if (opt.onClick) {
         g.style.cursor = "pointer";
         g.addEventListener("click", () => opt.onClick(key));

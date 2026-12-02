@@ -3411,6 +3411,7 @@
       maxWidth: (bracket.closest(".bracketWrap") || bracket).clientWidth,
       maxHeight: Math.max(320, window.innerHeight - Math.max(0, bracket.getBoundingClientRect().top) - 16),
       selectedKey: selectedMatchKey,
+      refOf: (m) => refsOfAdmin(m, currentEvent),
       isLive: (m) => m.state !== "final" && isMatchOngoing(m, now, durMin),
       onClick: (key) => {
         const allM = currentEvent.loserMatches ? [...currentEvent.matches, ...currentEvent.loserMatches] : currentEvent.matches;
