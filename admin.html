@@ -29,8 +29,9 @@
   <main class="wrap">
     <div id="inputGuide" class="inputGuide hidden">
       <b>✍️ 入力係モード</b>
-      <span>① 種目を選ぶ</span><span>② 試合をタップ</span><span>③ 勝ったクラスをタップ</span>
+      <span>① 担当コートを選ぶ</span><span>② 勝ったクラスのボタンを押す</span>
       <small>まちがえたら、出てくる「↩ 元に戻す」を押す</small>
+      <button id="btnShowTree" class="ghost small">🌳 ツリーも見る</button>
       <button id="btnQuitInput" class="ghost small">入力係をやめる</button>
     </div>
 
@@ -52,6 +53,8 @@
           <label>大会名 <input id="tName" placeholder="例：クラスマッチ2026" style="width:180px" /></label>
           <label>日付 <input id="tDate" type="date" /></label>
           <label>場所 <input id="tPlace" placeholder="例：体育館" style="width:120px" /></label>
+          <label class="pinLbl">🔑 運営PIN <small>先生だけが知る番号（共有の設定などで聞かれます）</small>
+            <input id="adminPinMain" type="text" inputmode="numeric" autocomplete="off" placeholder="4けた以上" style="width:140px" /></label>
           <button id="btnSaveMeta" class="secondary small">✓ 保存（自動）</button>
         </div>
       </div>
@@ -59,13 +62,9 @@
       <!-- 詳細設定 -->
       <details class="advancedSettingsCard"
         style="margin-bottom:14px; background:var(--surface2); padding:10px; border-radius:var(--radius); border:1px solid var(--border);">
-        <summary style="font-weight:bold; cursor:pointer; color:var(--navy);">⚙️ 詳細設定（PIN・テロップ・チームカラー）</summary>
+        <summary style="font-weight:bold; cursor:pointer; color:var(--navy);">⚙️ 詳細設定（テロップ・チームカラー）</summary>
         <div style="margin-top:10px;">
-          <h4>🔑 運営PIN（3文字以上）</h4>
-          <div class="row" style="margin-bottom:12px; gap:8px; align-items:center;">
-            <input id="adminPin" placeholder="例：1234" style="width:120px" />
-            <div class="small" style="color:var(--muted);">※ 共有コード出力・データ取込時に使用</div>
-          </div>
+          <input id="adminPin" type="hidden" />
           <h4>📺 TVモード用テロップ（流れる文字）</h4>
           <textarea id="tTickerText" rows="2" style="width:100%;" placeholder="例：第3試合の選手は本部前に集合してください"></textarea>
           <div class="small" style="margin-bottom:12px;">※ 入力するとTVモード表示時に画面下部にスクロール表示されます。</div>
@@ -172,6 +171,7 @@
           <button id="btnReschedule" class="ghost">🕒 時間だけ作り直す</button>
           <span class="small">「生成」は抽選からやり直し（組み合わせ・結果が変わる）／「時間だけ」は組み合わせと結果をそのままに、時刻とコートを競技設定どおりに直します</span>
         </div>
+      <div id="courtHub" class="courtHub"></div>
       <!-- イベント一覧（旧homeView） -->
       <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:8px;">
         <h3 style="margin:0;">📋 イベント一覧</h3>
@@ -294,13 +294,14 @@
         </div>
       </div>
 
+      <details class="legacyShare">
+        <summary>その他（Firebaseを使わない共有・先生の別端末へコピー）</summary>
       <details class="lsSnap">
         <summary>Firebaseを使わない共有（スナップショットのリンク）</summary>
         <div class="small" style="margin:8px 0;">⚠ このリンクは<b>作った時点の結果</b>を埋め込んだもので、あとから自動では更新されません（結果が変わったら作り直して送り直します）。<span id="liveShareTime"></span></div>
         <div class="row"><input id="liveShareLink" readonly style="flex:1;" /><button id="btnCopyLiveLink" class="ghost">📋 コピー</button><a id="btnOpenViewer" href="#" target="_blank" class="ghost" style="padding:8px 12px;">▶ 開く</a></div>
       </details>
 
-      <hr />
 
       <div class="row">
         <button id="btnMakeShare">共有リンクを作る（PIN確認）</button>
@@ -319,17 +320,6 @@
         </label>
       </div>
 
-      <hr />
-
-      <h3>📱 スマホで結果を入力する</h3>
-      <div class="small" style="margin-bottom:8px; line-height:1.8;">
-        この管理画面はスマホ・タブレットでもそのまま使えます。生徒審判に入力を任せる場合は：<br />
-        ① 管理画面を開き、トーナメントツリーの<b>試合の枠をタップ</b><br />
-        ② <b>勝ったクラスの「勝ち」ボタンを1回押す</b>だけで確定（点数は任意）<br />
-        ③ リアルタイム共有をオンにしていれば、生徒の画面にも自動で反映されます
-      </div>
-
-      <hr />
 
       <h3>別端末へコピー</h3>
       <div class="row">
@@ -340,6 +330,7 @@
           <textarea id="importCode" rows="5"></textarea>
         </label>
       </div>
+      </details>
     </section>
 
     <!-- ══════ EVENT VIEW ══════ -->

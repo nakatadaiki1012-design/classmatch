@@ -1057,3 +1057,57 @@ small { font-size: max(0.85em, 11.5px); }
 .refChip button { border:0; background:transparent; font-size:16px; cursor:pointer; min-height:0; padding:0 4px; }
 .refAutoNote { color:var(--muted); }
 #mRefAdd { max-width:170px; }
+.pinLbl small { display:block; color:var(--muted); font-weight:600; }
+.legacyShare { margin-top:14px; border:1px solid var(--border); border-radius:10px; padding:8px 12px; background:var(--surface2); }
+.legacyShare > summary { cursor:pointer; font-weight:700; color:var(--muted); }
+
+/* ── コート（全競技）: いまのコート／担当コート ── */
+.courtHub { margin:6px 0 14px; }
+.courtHub:empty { display:none; }
+.chHead { font-size:17px; color:var(--navy); margin-bottom:6px; }
+.chChips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+.chChip { min-height:44px; padding:4px 14px; border-radius:999px; border:1.5px solid var(--border); background:#fff; font-weight:900; font-size:16px; display:inline-flex; align-items:baseline; gap:6px; cursor:pointer; }
+.chChip small { font-size:11.5px; color:var(--muted); font-weight:700; }
+.chChip.on { background:var(--navy); color:#fff; border-color:var(--navy); } .chChip.on small { color:#cbd5e1; }
+.chLead { background:#fffbeb; border:2px dashed #fcd34d; border-radius:12px; padding:12px; font-size:15px; }
+.chTiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:8px; }
+.chTile { border:1.5px solid var(--border); border-radius:12px; background:#fff; overflow:hidden; }
+.chTh { display:flex; align-items:baseline; gap:8px; padding:5px 10px; background:var(--navy); color:#fff; }
+.chTh b { font-size:18px; } .chTh small { color:#cbd5e1; font-size:12px; }
+.chT { display:flex; flex-direction:column; align-items:flex-start; width:100%; text-align:left; border:0; border-top:1px solid #eef2f7; background:#fff; padding:6px 10px; min-height:48px; cursor:pointer; }
+.chT.playing { background:#fef2f2; } .chT.calling { background:#fff7ed; }
+.chTl { font-weight:900; font-size:13px; } .chT.playing .chTl { color:#b91c1c; } .chT.calling .chTl { color:#c2410c; } .chT.next .chTl { color:var(--muted); }
+.chTl small { font-weight:600; color:var(--muted); }
+.chT b { font-size:17px; } .chT b i { font-style:normal; color:#94a3b8; font-size:.75em; margin:0 3px; }
+.chIdle { padding:10px; color:var(--muted); font-weight:700; }
+.chQueueHead { font-size:15px; margin:2px 0 6px; } .chQueueHead b { font-size:20px; color:var(--navy); } .chQueueHead span { color:var(--muted); font-weight:700; margin-left:6px; }
+.chQ { border:1.5px solid var(--border); border-radius:12px; padding:6px 8px; background:#fff; margin-bottom:6px; }
+.chQ.first { border-width:2.5px; border-color:#60a5fa; }
+.chQ.playing { border-color:#fca5a5; background:#fff7f7; } .chQ.calling { border-color:#fdba74; background:#fffaf3; }
+.chQm { font-size:13px; color:var(--muted); margin-bottom:4px; display:flex; flex-wrap:wrap; gap:6px; align-items:baseline; }
+.chQm b { color:var(--navy); } .chQm .mono { font-family:'Roboto Mono',ui-monospace,monospace; color:#2563eb; font-weight:700; }
+.chSt { font-weight:900; border-radius:999px; padding:0 8px; font-size:12px; }
+.chSt.playing { background:#fee2e2; color:#b91c1c; } .chSt.calling { background:#ffedd5; color:#c2410c; } .chSt.next { background:#dbeafe; color:#1d4ed8; }
+.chRef { color:#854d0e; font-weight:700; }
+.chQb { display:grid; grid-template-columns:1fr 1fr auto; gap:6px; }
+.chQb.lg { grid-template-columns:1fr auto 1fr auto; }
+.chQb button { min-height:52px; border-radius:10px; font-weight:900; font-size:18px; line-height:1.1; padding:4px 6px; }
+.chWait { color:var(--muted); font-size:14px; padding:6px 2px; }
+.chDone { margin-top:6px; } .chDone > summary { cursor:pointer; color:var(--muted); font-weight:700; padding:6px 0; }
+.chDoneRow { display:block; width:100%; text-align:left; border:1px solid var(--border); background:#f8fafc; border-radius:8px; padding:8px 10px; margin-top:4px; font-size:14px; cursor:pointer; }
+.chDoneRow span { float:right; color:#2563eb; font-weight:800; }
+@media (max-width: 640px) {
+  .chQb, .chQb.lg { grid-template-columns:1fr 1fr; }
+  .chQb.lg .lgDraw { grid-column:1 / -1; min-height:40px; }
+  .chQb .lgMore { grid-column:1 / -1; min-height:36px; }
+}
+/* ── 入力係: 必要なものだけ ── */
+body.roleInput .refRow, body.roleInput #btnCalcRanking, body.roleInput #overallRankingArea, body.roleInput #eventsHint { display:none !important; }
+body.roleInput:not(.showTree) #eventView .bracketWrap,
+body.roleInput:not(.showTree) #eventView #tabBracket,
+body.roleInput:not(.showTree) #eventView #tabTable,
+body.roleInput:not(.showTree) #eventView #firstHint { display:none !important; }
+/* 確定の通知: 小さめに（入力の邪魔をしない）*/
+@media (max-width: 640px) { .toast { padding:6px 10px; font-size:12.5px; } .toastAct { min-height:32px; padding:4px 8px; } }
+.chChip { color:var(--navy); } .chChip.on { color:#fff; }
+.chT, .chT b, .chDoneRow { color:var(--text, #0f172a); }
