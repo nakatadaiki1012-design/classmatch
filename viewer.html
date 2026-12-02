@@ -1612,7 +1612,7 @@ body.hasAlert main{padding-bottom:90px;}
     try {
       const secret = await FirebaseSync.unlockWithPasscode(fbInfo.code, pass);
       if (!secret) { el("passErr").textContent = "パスコードがちがいます"; return; }
-      location.href = location.pathname.replace(/viewer\.html$/, "") + "admin.html?t=" + encodeURIComponent(fbInfo.code)
+      location.href = location.pathname.replace(/[^/]*$/, "") + "admin.html?t=" + encodeURIComponent(fbInfo.code)
         + "&role=input#fbk=" + FirebaseSync.encodeConfig(fbInfo.cfg) + "." + secret;
     } catch (err) { el("passErr").textContent = "確認できませんでした（通信を確認してください）"; }
     finally { ok.disabled = false; ok.textContent = "入力画面へ"; }

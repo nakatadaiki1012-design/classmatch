@@ -133,7 +133,7 @@
       if (!confirm("入力係をやめて、見るだけの画面に戻りますか？")) return;
       try { localStorage.removeItem(ROLE_KEY); } catch {}
       const l = liveCfg(), cfg = FS?.getConfig();
-      location.href = location.pathname.replace(/admin\.html$/, "") + "viewer.html" + (l?.code && cfg ? "?t=" + l.code + "#fb=" + FS.encodeConfig(cfg) : "");
+      location.href = pageDir() + "viewer.html" + (l?.code && cfg ? "?t=" + l.code + "#fb=" + FS.encodeConfig(cfg) : "");
     };
   }
   function show(viewId) {
@@ -182,6 +182,8 @@
     }
     return name;
   }
+  // このページと同じフォルダのURL（末尾は「/」）。公開先で admin.html が /admin に変わっても正しく作れるようにする
+  function pageDir() { return location.origin + location.pathname.replace(/[^/]*$/, ""); }
   function updateHeaderMeta(extra = "") {
     const t = state.tournament || {};
     const meta = el("headerMeta");
@@ -410,7 +412,7 @@
   // スナップショット共有リンク（Firebaseを使わない場合）。共有画面を開いたときだけ作る
   function updateLiveShareBanner() {
     const lsLink = el("liveShareLink");
-    if (lsLink) lsLink.value = location.href.replace(/admin\.html.*$/, "") + "viewer.html#share=" + encodeShare(viewerSafe());
+    if (lsLink) lsLink.value = pageDir() + "viewer.html#share=" + encodeShare(viewerSafe());
     const tsEl = el("liveShareTime");
     const ts = state.tournament?.updatedAt;
     if (tsEl) tsEl.textContent = ts ? "作成時点: " + new Date(ts).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -466,13 +468,16 @@
     const rEvents = toArr(data.events).map(ev => Object.assign({}, ev, { matches: toArr(ev.matches), loserMatches: ev.loserMatches ? toArr(ev.loserMatches) : undefined }));
     const rT = data.tournament || {};
     const remote = { events: rEvents };
-    let changed = false, localNewer = false;
+    let changed = false, localNewer = false, metaChanged = false;
     if (structSig(remote) !== structSig(state)) {
       // 競技の作り直しなど構成が違う: 新しく作った方を採用
       if ((rT.structTs || 0) > (state.tournament.structTs || 0) || (first && !(state.tournament.structTs))) {
         state.events = rEvents; state.tournament.structTs = rT.structTs || 0;
         if (rT.classes) state.tournament.classes = toArr(rT.classes);
-        if (rT.name && !state.tournament.name) state.tournament.name = rT.name;
+        // 大会名・日付・場所も共有されている方に合わせる（参加した端末の初期値で上書きしない）
+        ["name", "date", "place", "tickerText"].forEach(k => { if (rT[k]) state.tournament[k] = rT[k]; });
+        if (rT.bracketOrient) state.tournament.bracketOrient = rT.bracketOrient;
+        metaChanged = true;
         changed = true;
       } else localNewer = true;
     } else {
@@ -511,6 +516,7 @@
         if (currentEvent && !el("eventView").classList.contains("hidden") && el("resultModal").classList.contains("hidden")) renderEventDetail(currentEvent.id);
       }
       renderEvents?.();
+      if (metaChanged) { try { syncFormFromState(); } catch {} updateHeaderMeta(); }
     }
     if (localNewer) scheduleLivePublish(300);           // こちらの方が新しい試合がある → 送り直して揃える
   }
@@ -528,13 +534,13 @@
   function liveLink() {
     const l = liveCfg(), cfg = FS?.getConfig();
     if (!l?.code || !cfg) return "";
-    return location.href.replace(/admin\.html.*$/, "") + "viewer.html?t=" + l.code + "#fb=" + FS.encodeConfig(cfg);
+    return pageDir() + "viewer.html?t=" + l.code + "#fb=" + FS.encodeConfig(cfg);
   }
   // 先生用リンク（結果入力を一緒にできる）。鍵を含むので生徒には送らない
   function teacherLink(r) {
     const l = liveCfg(), cfg = FS?.getConfig();
     if (!l?.code || !l?.secret || !cfg) return "";
-    return location.href.replace(/admin\.html.*$/, "") + "admin.html?t=" + l.code + (r === "input" ? "&role=input" : "") + "#fbk=" + FS.encodeConfig(cfg) + "." + l.secret;
+    return pageDir() + "admin.html?t=" + l.code + (r === "input" ? "&role=input" : "") + "#fbk=" + FS.encodeConfig(cfg) + "." + l.secret;
   }
   // 掲示用: 2種目並べて10秒ごとに自動切替
   function signLink() {
@@ -1837,7 +1843,7 @@
   // Share
   el("btnMakeShare").onclick = () => {
     if (!requirePin()) return;
-    const base = location.href.replace(/admin\.html.*$/, "");
+    const base = pageDir();
     el("viewerLink").value = `${base}viewer.html#share=${encodeShare(viewerSafe())}`;   // 生徒用: PIN・鍵は入れない
     el("shareCode").value = encodeShare(state);                                         // 先生の別端末へのコピー用（PINで確認）
     statusBar.textContent = "status: share ready";
