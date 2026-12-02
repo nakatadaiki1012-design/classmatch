@@ -48,7 +48,7 @@
       if (same && !lotDecided) { r.lot = true; p.lot = true; }
     });
     const done = ms.length > 0 && ms.every(m => m.state === "final");
-    arr.forEach(r => { r.group = group; r.done = done; });
+    arr.forEach(r => { r.group = group; r.done = done; if (!done) delete r.lot; });   // 「くじ」はリーグが終わって同じ成績のときだけ
     return arr;
   }
   function groupsOf(ev) { return [...new Set((ev.matches || []).map(m => m.group).filter(Boolean))].sort(); }

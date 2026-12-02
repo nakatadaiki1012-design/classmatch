@@ -249,6 +249,8 @@ main{padding:6px 6px 32px;}
 .mdMain{font-size:16px;font-weight:900;line-height:1.3;}
 .mdMain b{font-size:19px;color:#b45309;}
 .mdRank{color:#1d4ed8;}
+.mdBtns{display:flex;gap:6px;flex-wrap:wrap;}
+.vToast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9800;background:#0f172a;color:#fff;font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.3);}
 .mdRow.ref{border-style:dashed;border-color:#ca8a04;background:#fefce8;}
 .mdRow.ref .mdMain{color:#854d0e;}
 .mdGo{display:block;margin-top:2px;color:#b45309;font-weight:800;}
@@ -1241,14 +1243,34 @@ body.hasAlert main{padding-bottom:90px;}
     };
     const alertOn = notifyState() === "on";
     box.innerHTML = `<div class="mdHead"><span>👤 ${nw(prefs.team)} の今日の予定</span>`
-      + `<button class="mdBell${alertOn ? " on" : ""}" id="mdBell">${alertOn ? "🔔 呼び出し通知 ON" : "🔕 呼び出しを知らせる"}</button></div>`
+      + `<span class="mdBtns"><button class="mdBell${mineRotOn() ? " on" : ""}" id="mdRot">${mineRotOn() ? "🔄 自動切替 ON" : "🔄 種目を自動で切替"}</button>`
+      + `<button class="mdBell${alertOn ? " on" : ""}" id="mdBell">${alertOn ? "🔔 呼び出し通知 ON" : "🔕 呼び出しを知らせる"}</button></span></div>`
       + items.map(row).join("");
     box.querySelectorAll(".mdRow").forEach(b => b.onclick = () => { userPickedEvent = true; currentEventId = b.dataset.ev; renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracketCard").scrollIntoView({ behavior: "smooth", block: "start" }); });
     el("mdBell").onclick = toggleNotify;
+    el("mdRot").onclick = toggleMineRotate;
     checkAlerts(items);
     paintMyAlert(items);
   }
 
+  // 自分のクラスの種目（今日の分）: 試合中・招集中 → 出番の近い順 → 終わった種目
+  const mineRotOn = () => !!prefs.team && Number(prefs.rotate) > 0 && prefs.mineRotate !== false;
+  function myRotationIds() {
+    const ids = []; myDayItems().forEach(it => { if (!ids.includes(it.ev.id)) ids.push(it.ev.id); });
+    return ids;
+  }
+  function toggleMineRotate() {
+    const on = !(Number(prefs.rotate) > 0 && prefs.mineRotate !== false);
+    prefs.mineRotate = true;
+    prefs.rotate = on ? (Number(prefs.rotate) > 0 ? prefs.rotate : "15") : "0";
+    savePrefs(); syncCtl();
+    rot.t0 = Date.now(); rot.pausedUntil = 0;
+    if (on) { const ids = myRotationIds(); if (ids.length) { userPickedEvent = true; currentEventId = ids[0]; renderTabs(); renderCurrentEvent(); } }
+    renderMyDay(); paintRot();
+    toast2(on ? `🔄 ${prefs.team} の種目を${prefs.rotate}秒ごとに切り替えます` : "自動切り替えを止めました");
+  }
+  // ちいさな通知（生徒用画面）
+  function toast2(msg) { const t = document.createElement("div"); t.className = "vToast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2500); }
   // 画面のどこを見ていても出る「自分のクラスの呼び出し」の帯（下に固定）。×で閉じても状態が変われば再び出る
   let alertClosedSig = "";
   function paintMyAlert(items) {
@@ -1667,9 +1689,12 @@ body.hasAlert main{padding-bottom:90px;}
     if (Date.now() < rot.pausedUntil) { paintRot(); return; }
     if (Date.now() - rot.t0 >= sec * 1000) {
       // 掲示モードは「いまのコート」→ 種目 → … の順に回る
-      const seq = isSignage() ? ["__courts", ...evs.map(e => e.id)] : evs.map(e => e.id);
+      // 自分のクラスを選んでいれば、そのクラスが出る種目だけを、出番の近い順に回す
+      const mine = !isSignage() && prefs.team && prefs.mineRotate !== false ? myRotationIds() : [];
+      const seq = mine.length ? mine : isSignage() ? ["__courts", ...evs.map(e => e.id)] : evs.map(e => e.id);
+      if (mine.length && !mine.includes(currentEventId)) { currentEventId = mine[0]; userPickedEvent = true; rot.t0 = Date.now(); slideTo(() => { renderTabs(); renderCurrentEvent(); renderMyDay(); }); paintRot(); return; }
       const i = Math.max(0, seq.indexOf(currentEventId));
-      currentEventId = seq[(i + (currentEventId === "__courts" ? 1 : cols)) % seq.length];
+      currentEventId = seq[(i + (currentEventId === "__courts" || mine.length ? 1 : cols)) % seq.length];
       userPickedEvent = true; rot.t0 = Date.now();
       slideTo(() => { renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracket").scrollTop = 0; el("bracket2").scrollTop = 0; });
     }
