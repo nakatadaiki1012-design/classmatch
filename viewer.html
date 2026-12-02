@@ -224,6 +224,7 @@ main{padding:6px 6px 32px;}
 .mcTeams .mcRow:last-child .sc{text-align:left;}
 .mcVs{align-self:center;font-size:12px;color:var(--muted);font-weight:700;padding:0 2px;}
 .mlRoundBox{margin-top:4px;}
+.mcRef{font-size:13px;color:#854d0e;font-weight:700;padding:3px 10px 5px;border-top:1px dashed #fde68a;background:#fffdf3;}
 .mlRoundBox > summary{cursor:pointer;list-style:none;}
 .mlRoundBox > summary::-webkit-details-marker{display:none;}
 .mlRoundBox > summary::before{content:"▸ ";color:var(--muted);}
@@ -248,6 +249,10 @@ main{padding:6px 6px 32px;}
 .mdMain{font-size:16px;font-weight:900;line-height:1.3;}
 .mdMain b{font-size:19px;color:#b45309;}
 .mdRank{color:#1d4ed8;}
+.mdRow.ref{border-style:dashed;border-color:#ca8a04;background:#fefce8;}
+.mdRow.ref .mdMain{color:#854d0e;}
+.mdGo{display:block;margin-top:2px;color:#b45309;font-weight:800;}
+.estT{color:#dc2626;}
 .mdSub{font-size:12px;color:#475569;font-weight:600;line-height:1.35;}
 .mdRow.k-call{background:#fff7ed;border-color:#f59e0b;animation:callPulse 1.2s ease-in-out infinite;}
 .mdRow.k-call .mdMain{color:#c2410c;}
@@ -302,7 +307,9 @@ body.fz-l .teamBox .tbText{font-size:20px;}
 /* いま試合中（表の上） */
 .nowStrip{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
 .ns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1.5px solid #fca5a5;background:#fff1f2;border-radius:10px;font-size:14px;}
-.ns b{font-size:16px;} .ns i{font-style:normal;color:#94a3b8;font-weight:500;margin:0 2px;}
+.ns b{font-size:16px;}
+mark.me{background:#fde047;color:#422006;border-radius:4px;padding:0 4px;font-weight:900;}
+.nsRef{font-size:13px;color:#854d0e;font-weight:700;} .ns i{font-style:normal;color:#94a3b8;font-weight:500;margin:0 2px;}
 .ns .stTag{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:800;}
 .autoNote{font-size:13px;color:var(--muted);margin:-2px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .autoNote button{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:700;border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit;}
@@ -319,6 +326,81 @@ small{font-size:max(.85em,11.5px);}
   .lgStand{font-size:17px;} .lgStand td.pt{font-size:20px;}
   .mdMain{font-size:18px;}
 }
+/* ── いまのコート ── */
+.courtTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;}
+.ctTile{border:2px solid var(--border);border-radius:14px;background:#fff;overflow:hidden;display:flex;flex-direction:column;}
+.ctHead{display:flex;align-items:baseline;gap:8px;padding:6px 12px;background:var(--navy);color:#fff;}
+.ctHead b{font-size:22px;} .ctHead small{opacity:.8;font-size:13px;}
+.ctRow{padding:8px 12px;border-top:1px solid #eef2f7;}
+.ctRow.playing{background:#fef2f2;} .ctRow.calling{background:#fff7ed;}
+.ctLbl{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-weight:900;font-size:14px;}
+.ctRow.playing .ctLbl{color:#b91c1c;} .ctRow.calling .ctLbl{color:#c2410c;} .ctRow.next .ctLbl{color:var(--muted);}
+.ctLbl span{font-weight:600;color:var(--muted);font-size:13px;}
+.ctTeams{font-size:22px;font-weight:900;margin-top:2px;} .ctTeams i{font-style:normal;color:#94a3b8;font-size:.7em;margin:0 4px;}
+.ctRef{font-size:13px;color:#854d0e;font-weight:700;margin-top:2px;}
+.ctIdle{padding:12px;color:var(--muted);font-weight:700;}
+.tabBtn.courtsTab{border-color:#334155;}
+/* ── 掲示モード（テレビ・電子黒板: 3〜5m離れて読む）── */
+.signGear{display:none;}
+body.signage main{max-width:none;padding:10px 18px 30px;}
+body.signage header h1{font-size:30px;} body.signage #headerSub{font-size:18px;} body.signage #lastUpdated{font-size:16px;}
+body.signage .ctlRow, body.signage #settingsPanel, body.signage #myDay, body.signage .autoNote, body.signage .scrollHint{display:none !important;}
+body.signage.showCtl .ctlRow{display:flex !important;} body.signage.showCtl #settingsPanel:not(.hidden){display:flex !important;}
+body.signage .signGear{display:block;position:fixed;right:12px;bottom:12px;z-index:8500;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,.85);font-size:20px;opacity:.6;cursor:pointer;}
+body.signage .tabBtn{font-size:24px;padding:10px 22px;min-height:56px;}
+body.signage .sectionHead h2{font-size:40px;} body.signage .badge{font-size:22px;}
+body.signage .mcRow{font-size:40px;padding:10px 16px;} body.signage .mcHead{font-size:24px;} body.signage .mcHead .stTag{font-size:20px;}
+body.signage .mcRef{font-size:24px;} body.signage .rl{font-size:30px;}
+body.signage .mlSec{font-size:28px;} body.signage .mlRound{font-size:28px;}
+body.signage .ns{font-size:26px;} body.signage .ns b{font-size:34px;} body.signage .ns .stTag{font-size:22px;}
+body.signage .lgStand{font-size:32px;} body.signage .lgStand td.pt{font-size:38px;} body.signage .lgStand th{font-size:20px;}
+body.signage .lgCrossT{font-size:22px;}
+body.signage .courtTiles{grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px;}
+body.signage .ctHead b{font-size:44px;} body.signage .ctHead small{font-size:24px;}
+body.signage .ctLbl{font-size:28px;} body.signage .ctLbl span{font-size:24px;}
+body.signage .ctTeams{font-size:52px;} body.signage .ctRef{font-size:26px;}
+body.signage .ctIdle{font-size:30px;}
+body.signage #rotBar{height:30px;} body.signage #rotPause{font-size:16px;}
+/* ── 横長・縦が低い画面（Chromebook）: 今日の予定を右の欄に ── */
+body.side main{max-width:1500px;}
+body.side #viewerContent{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:12px;align-items:start;}
+body.side #viewerContent > *{grid-column:1;}
+body.side #myDay{grid-column:2;grid-row:1 / span 5;position:sticky;top:64px;max-height:calc(100vh - 76px);overflow:auto;margin:0;}
+body.side .mdRow{grid-template-columns:1fr;} body.side .mdEv{grid-row:auto;}
+/* 自分のクラス（ヘッダー）とクラス選び */
+.meChip{margin-left:auto;margin-right:10px;border:2px solid #fde047;background:#fef9c3;color:#422006;font-weight:900;font-size:17px;border-radius:999px;padding:5px 14px;white-space:nowrap;font-family:inherit;cursor:pointer;}
+.meChip.empty{background:transparent;color:#fde68a;border-style:dashed;font-weight:700;font-size:14px;}
+.meChip.hidden{display:none;}
+.classPick{position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px;}
+.classPick.hidden{display:none;}
+.cpCard{background:#fff;border-radius:18px;padding:18px;width:100%;max-width:560px;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px;}
+.cpCard h2{margin:0;font-size:24px;color:var(--navy);}
+.cpCard p{margin:0;font-size:14px;color:var(--muted);}
+.cpGrades,.cpClasses{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;}
+.cpGrades button,.cpClasses button{min-height:56px;font-size:20px;font-weight:900;border-radius:12px;border:2px solid var(--border);background:#f8fafc;color:var(--navy);font-family:inherit;cursor:pointer;}
+.cpGrades button.on{background:var(--navy);color:#fff;border-color:var(--navy);}
+.cpClasses button{background:#fef9c3;border-color:#fde047;color:#422006;}
+.cpSkip{align-self:center;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px;font-family:inherit;cursor:pointer;}
+@media(max-width:600px){
+  header{flex-wrap:wrap;row-gap:6px;position:static;}   /* スマホでは上に貼り付けない（呼び出しは下の帯で知らせる）*/
+  header h1 span{display:none;}
+  .meChip{order:3;width:100%;margin:0;font-size:18px;padding:5px 12px;text-align:center;}
+}
+/* 自分のクラスの呼び出し帯（画面下に固定）*/
+.myAlert{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:8000;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:10px 44px 10px 14px;border-radius:14px;color:#fff;font-size:17px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;}
+.myAlert.hidden{display:none;}
+.myAlert.k-call{background:#ea580c;animation:maPulse 1.2s ease-in-out infinite;}
+.myAlert.k-play{background:#dc2626;}
+.myAlert.k-next{background:#1d4ed8;}
+.myAlert b{font-size:1.15em;}
+.myAlert .estT{color:#fde68a;} .myAlert .tOld{color:#cbd5e1;}
+.maEv{font-size:12px;background:rgba(255,255,255,.22);border-radius:999px;padding:1px 8px;}
+.maMore{font-size:12px;opacity:.85;}
+.maX{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.25);color:#fff;font-size:18px;cursor:pointer;}
+@keyframes maPulse{50%{box-shadow:0 0 0 6px rgba(234,88,12,.35);}}
+body{padding-bottom:0;}
+body.hasAlert main{padding-bottom:90px;}
 /* 体育委員のパスコード */
 .scorerBtn{border:2px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:800;border-radius:10px;padding:8px 14px;font-size:14px;font-family:inherit;cursor:pointer;min-height:42px;}
 .passDlg{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px;}
@@ -380,6 +462,7 @@ small{font-size:max(.85em,11.5px);}
       <h1 id="viewerTitle">🏆 クラスマッチ <span>ライブ</span></h1>
       <div id="headerSub">-</div>
     </div>
+    <button id="meChip" class="meChip hidden" type="button" aria-label="自分のクラス">👤 クラスを選ぶ</button>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
       <div id="liveIndicator">
         <span id="liveDot"></span>
@@ -427,6 +510,10 @@ small{font-size:max(.85em,11.5px);}
               <button data-v="0">切</button><button data-v="10">10秒</button><button data-v="20">20秒</button><button data-v="30">30秒</button>
             </div>
             <button id="btnFull" class="iconBtn wide" type="button">⛶ 全画面</button></div>
+          <div class="setRow"><span class="setLbl">掲示モード</span>
+            <div class="seg" id="segSign" role="group" aria-label="掲示モード">
+              <button data-v="auto">自動</button><button data-v="on">オン</button><button data-v="off">オフ</button>
+            </div><small class="setNote">テレビ・電子黒板向けの大きな表示（横幅1600px以上で自動）</small></div>
           <div class="setRow hidden" id="scorerRow"><span class="setLbl">体育委員</span>
             <button id="btnScorer" class="scorerBtn" type="button">✍️ 結果を入力する（パスコード）</button></div>
           <div class="setRow"><span class="setLbl">文字</span>
@@ -447,6 +534,18 @@ small{font-size:max(.85em,11.5px);}
       </div>
     </div>
   </main>
+  <div id="myAlert" class="myAlert hidden" role="alert"></div>
+  <button id="signGear" class="signGear" type="button" aria-label="表示の設定">⚙</button>
+  <!-- はじめて開いた生徒に、自分のクラスを選んでもらう -->
+  <div id="classPick" class="classPick hidden" role="dialog" aria-modal="true" aria-labelledby="cpTtl">
+    <div class="cpCard">
+      <h2 id="cpTtl">あなたのクラスは？</h2>
+      <p>選ぶと、自分の試合・審判の時刻と場所がいちばん上に出ます（あとで変えられます）</p>
+      <div id="cpGrades" class="cpGrades"></div>
+      <div id="cpClasses" class="cpClasses"></div>
+      <button id="cpSkip" type="button" class="cpSkip">選ばずに見る</button>
+    </div>
+  </div>
   <!-- 体育委員: パスコードを入れて入力係になる -->
   <div id="passDlg" class="passDlg hidden" role="dialog" aria-modal="true" aria-labelledby="passTtl">
     <form id="passForm" class="passCard">
@@ -605,6 +704,45 @@ small{font-size:max(.85em,11.5px);}
   }
 
   // ── Render ─────────────────────────────────
+  // ── 自分のクラス: ヘッダーの表示と、はじめての人へのクラス選び ──
+  function allClasses() {
+    const set = new Set(state?.tournament?.classes || []);
+    (state?.events || []).forEach(ev => evMatches(ev).forEach(m => [m.teamA, m.teamB].forEach(t => { if (t && !t.startsWith("__L|")) set.add(t); })));
+    return [...set];
+  }
+  const gradeOf = (c) => { const m = /^(\d+)\s*年/.exec(c) || /^(\d+)\s*[-ー－]/.exec(c) || /^([A-Za-z0-9])/.exec(c); return m ? m[1] : ""; };
+  function paintMeChip() {
+    const b = el("meChip"); if (!state || isSignage()) { b.classList.add("hidden"); return; }
+    b.classList.remove("hidden");
+    b.classList.toggle("empty", !prefs.team);
+    b.textContent = prefs.team ? "👤 " + prefs.team : "👤 クラスを選ぶ";
+  }
+  function openClassPick() {
+    const cls = allClasses(); if (!cls.length) return;
+    const grades = [...new Set(cls.map(gradeOf))].filter(Boolean);
+    const showClasses = (g) => {
+      document.querySelectorAll("#cpGrades button").forEach(x => x.classList.toggle("on", x.dataset.g === g));
+      el("cpClasses").innerHTML = cls.filter(c => !g || gradeOf(c) === g).map(c => `<button type="button" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("");
+      el("cpClasses").querySelectorAll("button").forEach(x => x.onclick = () => {
+        prefs.team = x.dataset.c; savePrefs(); el("classPick").classList.add("hidden");
+        userPickedEvent = false; lastAlert = null; syncCtl(); pickDefaultEvent(); paintMeChip(); renderMyDay(); renderTabs(); renderCurrentEvent();
+        window.scrollTo(0, 0);
+      });
+    };
+    el("cpGrades").innerHTML = grades.length > 1 ? grades.map(g => `<button type="button" data-g="${escapeHtml(g)}">${escapeHtml(/^\d+$/.test(g) ? g + "年" : g)}</button>`).join("") : "";
+    el("cpGrades").querySelectorAll("button").forEach(x => x.onclick = () => showClasses(x.dataset.g));
+    showClasses(grades.length > 1 ? (gradeOf(prefs.team || "") || "") : "");
+    if (grades.length > 1 && !prefs.team) el("cpClasses").innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:14px">↑ まず学年を選んでください</div>`;
+    el("classPick").classList.remove("hidden");
+  }
+  el("meChip").onclick = openClassPick;
+  el("cpSkip").onclick = () => { prefs.teamSkip = true; savePrefs(); el("classPick").classList.add("hidden"); };
+  let classPickShown = false;
+  function maybeAskClass() {
+    if (classPickShown || prefs.team || prefs.teamSkip || isSignage() || !state) return;
+    classPickShown = true; openClassPick();
+  }
+
   function renderAll() {
     if (!state) { showError(); return; }
     el("loadingMsg").classList.add("hidden");
@@ -628,12 +766,17 @@ small{font-size:max(.85em,11.5px);}
       total += ms.length;
       done  += ms.filter(m=>m.state==="final"&&(m.winner||m.draw)).length;
     }
-    el("headerSub").textContent = [t.date, t.place, total ? `全体 ${done}/${total} 試合終了` : ""].filter(Boolean).join(" ・ ");
+    el("headerSub").innerHTML = [t.date, t.place, total ? `全体 ${done}/${total} 試合終了` : ""].filter(Boolean).map(x => nw(x)).join(" ・ ");
 
+    // 描き直してもスクロール位置・横スクロールを保つ（読んでいる途中で飛ばない）
+    const y = window.scrollY, xs = [el("bracket").scrollLeft, el("bracket2").scrollLeft];
     fillTeamSelect();
+    paintMeChip(); maybeAskClass();
     renderMyDay();
     renderTabs();
     renderCurrentEvent();
+    el("bracket").scrollLeft = xs[0]; el("bracket2").scrollLeft = xs[1];
+    if (y) window.scrollTo(0, y);
   }
 
   const evLabel = (ev) => ev.sportName
@@ -644,7 +787,7 @@ small{font-size:max(.85em,11.5px);}
   // ── 表示設定（この端末に保存） ─────────────────
   const PREF_KEY = "cm_viewer_prefs";
   const FONT = { s: { fontSize: 14 }, m: { fontSize: 15, minFontPx: 13 }, l: { fontSize: 18, minFontPx: 16 } };
-  let prefs = { view: "auto", orient: null, font: "m", team: "", cols: "1", rotate: "0" };
+  let prefs = { view: "auto", orient: null, font: "m", team: "", cols: "1", rotate: "0", signage: "auto" };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); } catch {}
   // 先生が配るリンクに ?class=1-2 を付けると、開いたときにそのクラスを表示
   try { const qc = new URLSearchParams(location.search).get("class"); if (qc) prefs.team = qc; } catch {}
@@ -663,6 +806,7 @@ small{font-size:max(.85em,11.5px);}
   function syncCtl() {
     const on = (sel, v) => document.querySelectorAll(sel + " button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
     on("#segView", prefs.view); on("#segOrient", currentOrient()); on("#segFont", prefs.font);
+    on("#segSign", prefs.signage || "auto");
     on("#segCols", String(prefs.cols)); on("#segRotate", ["0", "10", "20", "30"].includes(String(prefs.rotate)) ? String(prefs.rotate) : "");
     document.body.classList.remove("fz-s", "fz-m", "fz-l");
     document.body.classList.add("fz-" + prefs.font);
@@ -673,16 +817,18 @@ small{font-size:max(.85em,11.5px);}
     prefs[key] = b.dataset.v; savePrefs(); syncCtl(); if (state) renderCurrentEvent();
   });
   bindSeg("#segView", "view"); bindSeg("#segOrient", "orient"); bindSeg("#segFont", "font");
-  bindSeg("#segCols", "cols"); bindSeg("#segRotate", "rotate");
+  bindSeg("#segCols", "cols"); bindSeg("#segRotate", "rotate"); bindSeg("#segSign", "signage");
+  document.querySelectorAll("#segSign button").forEach(b => b.addEventListener("click", () => { if (state) { paintMeChip(); renderMyDay(); renderTabs(); } }));
   document.querySelectorAll("#segCols button, #segRotate button").forEach(b => b.addEventListener("click", () => { rot.t0 = Date.now(); rot.pausedUntil = 0; if (state) { renderTabs(); paintRot(); } }));
   el("btnFull").onclick = () => {
     try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch {}
   };
+  el("signGear").onclick = () => { document.body.classList.toggle("showCtl"); };
   el("btnSettings").onclick = () => {
     const p = el("settingsPanel"); const open = p.classList.toggle("hidden") === false;
     el("btnSettings").setAttribute("aria-expanded", open ? "true" : "false");
   };
-  el("myTeam").onchange = () => { prefs.team = el("myTeam").value; savePrefs(); syncCtl(); if (state) { userPickedEvent = false; lastAlert = null; pickDefaultEvent(); renderMyDay(); renderTabs(); renderCurrentEvent(); } };
+  el("myTeam").onchange = () => { prefs.team = el("myTeam").value; savePrefs(); syncCtl(); paintMeChip(); if (state) { userPickedEvent = false; lastAlert = null; pickDefaultEvent(); renderMyDay(); renderTabs(); renderCurrentEvent(); } };
   function fillTeamSelect() {
     const teams = new Set(state?.tournament?.classes || []);
     (state.events||[]).forEach(ev => evMatches(ev).forEach(m => { [m.teamA, m.teamB].forEach(t => { if (t && !t.startsWith("__L|")) teams.add(t); }); }));
@@ -694,7 +840,7 @@ small{font-size:max(.85em,11.5px);}
     return Object.assign({ maxWidth: bracket.clientWidth, maxHeight: Math.max(360, window.innerHeight - 160),
       orientation: currentOrient(), highlightTeam: prefs.team || null,
       mirror: el("panes").classList.contains("two") ? false : undefined,   // 2種目並べるときは片側型で幅を半分に
-      showChampion: !bracket.querySelector(".podium") }, FONT[prefs.font] || FONT.m);
+      showChampion: !bracket.querySelector(".podium") }, isSignage() ? { fontSize: 24, minFontPx: 20 } : (FONT[prefs.font] || FONT.m));
   }
 
   // 開いたときに見せる競技: 試合中 → 招集中 → 自分のクラスが残っている → 途中まで進行 → 未完了
@@ -702,7 +848,8 @@ small{font-size:max(.85em,11.5px);}
   function pickDefaultEvent() {
     const evs = state.events || [];
     if (!evs.length) return;
-    if (userPickedEvent && evs.some(e => e.id === currentEventId)) return;
+    if (userPickedEvent && (currentEventId === "__courts" || evs.some(e => e.id === currentEventId))) return;
+    if (isSignage() && !userPickedEvent) { currentEventId = "__courts"; return; }
     const score = (ev) => {
       const ms = evMatches(ev);
       const fin = ms.filter(m => m.state === "final").length;
@@ -725,6 +872,11 @@ small{font-size:max(.85em,11.5px);}
     const events = state.events || [];
     if (!events.length) return;
     pickDefaultEvent();
+    const ct = document.createElement("button");
+    ct.className = "tabBtn courtsTab" + (currentEventId === "__courts" ? " active" : "");
+    ct.innerHTML = "🏟 いまのコート";
+    ct.onclick = () => { userPickedEvent = true; currentEventId = "__courts"; renderTabs(); renderCurrentEvent(); renderMyDay(); };
+    tabs.appendChild(ct);
     for (const ev of events) {
       const ms = evMatches(ev);
       const d = ms.filter(m=>m.state==="final"&&(m.winner||m.draw)).length;
@@ -742,20 +894,72 @@ small{font-size:max(.85em,11.5px);}
     tabs.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }
 
-  // 並べて表示する数（横に広い画面のときだけ2）
+  // ── 掲示モード（テレビ・電子黒板）: 掲示用リンク、または横幅1600px以上で自動 ──
+  const fromSignLink = (() => { try { const q = new URLSearchParams(location.search); return q.has("cols") || q.has("rotate") || q.get("mode") === "sign"; } catch { return false; } })();
+  function isSignage() {
+    if (prefs.signage === "on") return true;
+    if (prefs.signage === "off") return false;
+    return fromSignLink || window.innerWidth >= 1600;
+  }
+  function applyLayout() {
+    const sg = isSignage();
+    document.body.classList.toggle("signage", sg);
+    // Chromebookなど横長で縦が低い画面: 「今日の予定」を右の欄へ
+    document.body.classList.toggle("side", !sg && window.innerWidth >= 1100 && window.innerHeight <= 900 && !!prefs.team);
+  }
+  // 1試合目のカード数（大会の大きさの目安）
+  const r1Count = (ev) => (ev.matches || []).filter(m => m.round === 1).length;
+  // 並べて表示する数（横に広い画面のときだけ2）。掲示モードでは小さな大会どうしの時だけ並べ、大きな大会は1つを全幅でツリー表示
   function effectiveCols() {
-    return String(prefs.cols) === "2" && window.innerWidth >= 860 && (state?.events || []).length >= 2 ? 2 : 1;
+    const evs = state?.events || [];
+    if (currentEventId === "__courts") return 1;
+    if (!(String(prefs.cols) === "2" && window.innerWidth >= 860 && evs.length >= 2)) return 1;
+    if (isSignage()) {
+      const i = Math.max(0, evs.findIndex(e => e.id === currentEventId)), a = evs[i], b = evs[(i + 1) % evs.length];
+      if (r1Count(a) > 4 || r1Count(b) > 4) return 1;
+    }
+    return 2;
   }
   // いま表示している種目（左 → 右）
   function shownEvents() {
     const evs = state?.events || [];
+    if (currentEventId === "__courts") return [];
     const i = Math.max(0, evs.findIndex(e => e.id === currentEventId));
     const out = [];
     for (let k = 0; k < effectiveCols() && k < evs.length; k++) out.push(evs[(i + k) % evs.length]);
     return out;
   }
+  // ── いまのコート: 全コートの「試合中」と「次に呼ばれる試合」を大きなタイルで ──
+  function renderCourts() {
+    el("panes").classList.remove("two"); el("bracketCard2").classList.add("hidden");
+    el("eventTitle").textContent = "🏟 いまのコート";
+    el("eventStatusBadge").innerHTML = "";
+    const groups = new Map();
+    (state.events || []).forEach(ev => evMatches(ev).forEach(m => {
+      if (!m.court) return; const k = (ev.sportName || "") + "|" + m.court;
+      if (!groups.has(k)) groups.set(k, { sport: ev.sportName || "", court: m.court, list: [] });
+      groups.get(k).list.push({ ev, m });
+    }));
+    const tile = (g) => {
+      const open = g.list.filter(o => o.m.state !== "final").sort((a, b) => mOrder(a.m, b.m));
+      const now = open.find(o => o.m.state === "playing") || open.find(o => o.m.state === "calling");
+      const nx = open.find(o => o !== now && o.m.teamA && o.m.teamB) || open.find(o => o !== now);
+      const info = new Map();
+      const nm = (o, side) => { if (!info.has(o.ev)) info.set(o.ev, analyze(o.ev)); const t = side === "A" ? o.m.teamA : o.m.teamB; return myName(info.get(o.ev).nameOf(o.m, side), t); };
+      const ref = (o) => { const r = refsOf(o.m, o.ev); return r.length ? `<div class="ctRef">🟨 審判 ${r.map(x => myName(x, x)).join("・")}</div>` : ""; };
+      const line = (o, kind) => !o ? "" : `<div class="ctRow ${kind}"><div class="ctLbl">${kind === "playing" ? "🔴 試合中" : kind === "calling" ? "📢 招集中" : "次"}`
+        + `<span>${escapeHtml(evLabel(o.ev))} 第${o.m.matchNum || "?"}試合${kind === "next" ? ` ・ ${timeHtml(o.m, o.ev)}` : ""}</span></div>`
+        + `<div class="ctTeams">${nm(o, "A")} <i>vs</i> ${nm(o, "B")}</div>${ref(o)}</div>`;
+      return `<div class="ctTile"><div class="ctHead"><b>${escapeHtml(g.court)}</b><small>${escapeHtml(g.sport)}</small></div>`
+        + (now ? line(now, now.m.state) : `<div class="ctIdle">${open.length ? "空き（準備中）" : "✅ すべて終了"}</div>`) + line(nx, "next") + `</div>`;
+    };
+    const b = el("bracket");
+    b.innerHTML = groups.size ? `<div class="courtTiles">${[...groups.values()].map(tile).join("")}</div>` : "<div class='emptyNote'>コートの情報がありません</div>";
+  }
   function renderCurrentEvent() {
     syncCtl();
+    applyLayout();
+    if (currentEventId === "__courts") { renderCourts(); return; }
     const shown = shownEvents();
     const two = shown.length === 2;
     el("panes").classList.toggle("two", two);
@@ -813,7 +1017,7 @@ small{font-size:max(.85em,11.5px);}
       bracket.appendChild(window.BracketView.build(ev.loserMatches, bracketOpts(bracket)));
     }
     // 「自動」で表が横にはみ出す（＝スマホで大きな大会）なら、読みやすい試合一覧に切り替える
-    if (prefs.view === "auto" && bracket.scrollWidth > bracket.clientWidth + 4) {
+    if (prefs.view === "auto" && !isSignage() && bracket.scrollWidth > bracket.clientWidth + 4) {
       bracket.querySelectorAll("svg.bv, .loserLabel, .nowStrip").forEach(e => e.remove());
       const note = document.createElement("div");
       note.className = "autoNote";
@@ -846,10 +1050,43 @@ small{font-size:max(.85em,11.5px);}
     return d >= 5 && d <= 360 ? d : 0;
   }
   function aheadOf(m, ev) { const l = courtLine(m, ev); const i = l.indexOf(m); return i < 0 ? 0 : i; }
+  // 見込みの開始時刻（ms）: そのコートで前に残っている試合数 × 1試合の時間 から計算。予定より早くはしない
+  const slotMinOf = (ev) => (Number(ev.settings?.matchMinutes) || 10) + (Number(ev.settings?.turnoverMinutes) || 2);
+  function estStart(m, ev) {
+    const sched = m.scheduledStart ? new Date(m.scheduledStart).getTime() : NaN;
+    if (m.state === "playing" || m.state === "calling") return Date.now();
+    const line = courtLine(m, ev), i = line.indexOf(m);
+    if (i < 0 || !isFinite(sched)) return sched;
+    const started = (state.events || []).some(e => (e.sportName || "") === (ev.sportName || "") && evMatches(e).some(x => x.state && x.state !== "pending"));
+    if (!started) return sched;                                  // まだ始まっていない競技は予定どおり
+    const head = line[0], slot = slotMinOf(ev) * 60000;
+    const left = i - (head && head.state === "playing" ? 0.5 : 0);
+    return Math.max(sched, Date.now() + Math.max(0, left) * slot);
+  }
+  const hm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   function timeHtml(m, ev) {
     const t = fmtTime(m.scheduledStart); if (!t) return "";
-    const d = m.state === "final" ? 0 : delayMin(m, ev);
-    return d ? `<s class="tOld">${t}</s> <span class="late">約${d}分遅れ</span>` : t;
+    if (m.state === "final" || m.state === "playing" || m.state === "calling") return t;
+    const est = estStart(m, ev), sched = new Date(m.scheduledStart).getTime();
+    return isFinite(est) && est - sched >= 3 * 60000 ? `<span class="nw">目安 <b class="estT">${hm(est)}</b>ごろ</span> <s class="tOld">${t}</s>` : t;
+  }
+  // 審判: 試合ごとに先生が入れたクラス、または「前の試合の負けたクラス」（自動）
+  function courtSeq(m, ev) {
+    const sport = ev.sportName || "", list = [];
+    (state.events || []).forEach(e => { if ((e.sportName || "") !== sport) return; evMatches(e).forEach(x => { if ((x.court || "") === (m.court || "")) list.push({ e, x }); }); });
+    return list.sort((a, b) => mOrder(a.x, b.x));
+  }
+  function refsOf(m, ev) {
+    if (Array.isArray(m.referees) && m.referees.length) return m.referees.filter(Boolean);
+    if (!ev.refAuto || !m.court) return [];
+    const seq = courtSeq(m, ev), i = seq.findIndex(o => o.x === m);
+    const prev = i > 0 ? seq[i - 1].x : null;
+    if (!prev) return [];
+    if (prev.state === "final") {
+      if (prev.draw || !prev.winner) return [];
+      const l = prev.winner === "A" ? prev.teamB : prev.teamA; return l ? [l] : [];
+    }
+    return [prev.matchNum ? `第${prev.matchNum}試合の負け` : "前の試合の負け"];
   }
   const nw = (t) => `<span class="nw">${escapeHtml(t)}</span>`;
 
@@ -868,17 +1105,24 @@ small{font-size:max(.85em,11.5px);}
       // 敗退したら、応援に行ける試合（決勝など）を案内
       if (kind === "out" && !info.podium && !info.league) {
         const fin = (ev.matches || []).filter(m => !m.isThirdPlace && !m.isExhibition && m.round === info.mainRounds)[0];
-        if (fin && fin.state !== "final") item.cheer = `決勝 ${fmtTime(fin.scheduledStart) || ""} ${fin.court ? fin.court + "コート" : ""}`.trim();
+        if (fin && fin.state !== "final") { const e2 = estStart(fin, ev); item.cheer = `決勝 ${isFinite(e2) ? hm(e2) + "ごろ" : ""} ${fin.court ? fin.court + "コート" : ""}`.trim(); }
       }
       items.push(item);
     }
+    // 審判の予定（自分のクラスが審判の、まだ終わっていない試合）
+    for (const ev of (state.events || [])) {
+      const refM = evMatches(ev).filter(m => m.state !== "final" && refsOf(m, ev).includes(team)).sort(mOrder)[0];
+      if (!refM) continue;
+      items.push({ ev, ref: true, m: refM, kind: refM.state === "calling" ? "call" : refM.state === "playing" ? "play" : "next",
+        ahead: aheadOf(refM, ev), opp: "", text: "" });
+    }
     const rank = { call: 0, play: 1, next: 2, wait: 3, win: 4, out: 5, done: 6 };
-    return items.sort((a, b) => (rank[a.kind] - rank[b.kind]) || (a.m && b.m ? mOrder(a.m, b.m) : 0));
+    return items.sort((a, b) => (rank[a.kind] - rank[b.kind]) || ((a.ref ? 1 : 0) - (b.ref ? 1 : 0)) || (a.m && b.m ? mOrder(a.m, b.m) : 0));
   }
   function renderMyDay() {
     const box = el("myDay");
     const items = myDayItems();
-    if (!prefs.team || !items.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    if (!prefs.team || !items.length || isSignage()) { box.classList.add("hidden"); box.innerHTML = ""; paintMyAlert(isSignage() ? [] : items); return; }
     box.classList.remove("hidden");
     const row = (it) => {
       const m = it.m, lbl = escapeHtml(evLabel(it.ev));
@@ -886,15 +1130,23 @@ small{font-size:max(.85em,11.5px);}
       if (m && (it.kind === "call" || it.kind === "play" || it.kind === "next")) {
         const where = [m.court ? m.court + "コート" : "", m.matchNum ? `第${m.matchNum}試合` : ""].filter(Boolean).join(" ");
         const hasOpp = it.opp && !/未定|勝者|敗者/.test(it.opp);
-        main = it.kind === "call" ? `📢 招集中！${escapeHtml(where)}へ` : it.kind === "play" ? `🔴 試合中 ${escapeHtml(where)}`
-          : it.ahead === 0 ? `⏭ 次の試合です！` : `あと <b>${it.ahead}</b> 試合で出番`;
-        sub = (it.kind === "next" ? nw(where) + " " : "") + `${timeHtml(m, it.ev)}` + (it.opp ? ` vs ${hasOpp ? nw(it.opp) : escapeHtml(it.opp)}` : "")
+        const R0 = it.ref ? "🟨 " : "";
+        main = it.kind === "call" ? `📢 ${R0}招集中！${escapeHtml(where)}へ` : it.kind === "play" ? `🔴 ${it.ref ? "審判中" : "試合中"} ${escapeHtml(where)}`
+          : it.ahead === 0 ? `⏭ ${it.ref ? "次の試合の審判です！" : "次の試合です！"}` : `${R0}あと <b>${it.ahead}</b> 試合${it.ref ? "で審判" : "で出番"}`;
+        const vs = it.ref ? ` ${nw(m.teamA || "未定")} vs ${nw(m.teamB || "未定")} の審判` : (it.opp ? ` vs ${hasOpp ? nw(it.opp) : escapeHtml(it.opp)}` : "");
+        sub = (it.kind === "next" ? nw(where) + " " : "") + `${timeHtml(m, it.ev)}` + vs
           + (it.rank ? ` ・ <b class="mdRank nw">いま${escapeHtml(it.rank)}</b>` : "");
+        // 移動の目安（競技ごとに先生が「移動(分)」を入れたとき）
+        const mv = Number(it.ev.settings?.moveMinutes) || 0;
+        if (it.kind === "next" && mv > 0 && it.ahead <= 3) {
+          const go = estStart(m, it.ev) - mv * 60000;
+          if (isFinite(go)) sub += `<span class="mdGo">🏃 <b>${go <= Date.now() + 60000 ? "いますぐ" : hm(go) + "ごろ"}</b> ${escapeHtml(m.court ? m.court + "コート" : "会場")}へ移動を始めよう</span>`;
+        }
       } else {
         main = escapeHtml(it.text || "");
         if (it.cheer) sub = `📣 応援に行こう：${escapeHtml(it.cheer)}`;
       }
-      return `<button class="mdRow k-${it.kind}${it.ev.id === currentEventId ? " cur" : ""}" data-ev="${escapeHtml(it.ev.id)}"><span class="mdEv">${lbl}</span><span class="mdMain">${main}</span>${sub ? `<span class="mdSub">${sub}</span>` : ""}</button>`;
+      return `<button class="mdRow k-${it.kind}${it.ref ? " ref" : ""}${it.ev.id === currentEventId ? " cur" : ""}" data-ev="${escapeHtml(it.ev.id)}"><span class="mdEv">${lbl}</span><span class="mdMain">${main}</span>${sub ? `<span class="mdSub">${sub}</span>` : ""}</button>`;
     };
     const alertOn = notifyState() === "on";
     box.innerHTML = `<div class="mdHead"><span>👤 ${nw(prefs.team)} の今日の予定</span>`
@@ -903,6 +1155,30 @@ small{font-size:max(.85em,11.5px);}
     box.querySelectorAll(".mdRow").forEach(b => b.onclick = () => { userPickedEvent = true; currentEventId = b.dataset.ev; renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracketCard").scrollIntoView({ behavior: "smooth", block: "start" }); });
     el("mdBell").onclick = toggleNotify;
     checkAlerts(items);
+    paintMyAlert(items);
+  }
+
+  // 画面のどこを見ていても出る「自分のクラスの呼び出し」の帯（下に固定）。×で閉じても状態が変われば再び出る
+  let alertClosedSig = "";
+  function paintMyAlert(items) {
+    const bar = el("myAlert");
+    const pri = { call: 0, play: 1, next: 2 };
+    const hot = (items || []).filter(it => it.m && (it.kind === "call" || it.kind === "play" || (it.kind === "next" && it.ahead === 0)))
+      .sort((a, b) => (pri[a.kind] - pri[b.kind]) || ((a.ref ? 1 : 0) - (b.ref ? 1 : 0)));      // 自分の試合を審判より先に
+    const sig = hot.map(it => (it.m.matchNum || "") + it.kind + (it.ref ? "r" : "") + it.ev.id).join("|");
+    const show = !!hot.length && sig !== alertClosedSig;
+    document.body.classList.toggle("hasAlert", show);
+    if (!show) { bar.classList.add("hidden"); return; }
+    const it = hot[0];
+    const where = `${it.m.court ? it.m.court + "コート" : ""}${it.m.matchNum ? " 第" + it.m.matchNum + "試合" : ""}`;
+    const what = it.ref ? "の審判" : "";
+    const msg = it.kind === "call" ? `📢 <b>${escapeHtml(prefs.team)}</b> ${escapeHtml(where)}${what}へ！`
+      : it.kind === "play" ? `🔴 <b>${escapeHtml(prefs.team)}</b> ${escapeHtml(where)}${it.ref ? "で審判中" : "で試合中"}`
+      : `⏭ <b>${escapeHtml(prefs.team)}</b> ${it.ref ? "次の試合の審判" : "次の試合"}：${escapeHtml(where)}（${timeHtml(it.m, it.ev)}）`;
+    bar.className = "myAlert k-" + it.kind;
+    bar.innerHTML = `<span class="maEv">${escapeHtml(evLabel(it.ev))}</span><span class="maMsg">${msg}</span>${hot.length > 1 ? `<span class="maMore">ほか${hot.length - 1}件</span>` : ""}<button type="button" class="maX" aria-label="閉じる">×</button>`;
+    bar.querySelector(".maX").onclick = (e) => { e.stopPropagation(); alertClosedSig = sig; bar.classList.add("hidden"); document.body.classList.remove("hasAlert"); };
+    bar.onclick = () => { userPickedEvent = true; currentEventId = it.ev.id; renderTabs(); renderCurrentEvent(); renderMyDay(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   }
 
   // ── 呼び出しのお知らせ（振動・音・通知）──────────
@@ -925,14 +1201,14 @@ small{font-size:max(.85em,11.5px);}
   function checkAlerts(items) {
     // 「招集中」または「次の試合」になった瞬間だけ知らせる（同じ状態では繰り返さない）
     const hot = items.filter(it => it.m && (it.kind === "call" || (it.kind === "next" && it.ahead === 0)));
-    const sig = hot.map(it => (it.m.matchNum || "") + it.kind + it.ev.id).join("|");
+    const sig = hot.map(it => (it.m.matchNum || "") + it.kind + (it.ref ? "r" : "") + it.ev.id).join("|");
     if (lastAlert === null) { lastAlert = sig; return; }            // 開いた直後は鳴らさない
     if (sig === lastAlert) return;
-    const newly = hot.filter(it => !lastAlert.includes((it.m.matchNum || "") + it.kind + it.ev.id));
+    const newly = hot.filter(it => !lastAlert.includes((it.m.matchNum || "") + it.kind + (it.ref ? "r" : "") + it.ev.id));
     lastAlert = sig;
     if (!newly.length || notifyState() !== "on") return;
     const it = newly[0];
-    const msg = `${prefs.team}：${evLabel(it.ev)} ${it.kind === "call" ? "招集中！" : "次の試合です"} ${it.m.court ? it.m.court + "コート" : ""}`;
+    const msg = `${prefs.team}：${evLabel(it.ev)} ${it.ref ? "審判 " : ""}${it.kind === "call" ? "招集中！" : it.ref ? "次の試合の審判です" : "次の試合です"} ${it.m.court ? it.m.court + "コート" : ""}`;
     try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch {}
     beep();
     try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("クラスマッチ", { body: msg }); } catch {}
@@ -1019,7 +1295,7 @@ small{font-size:max(.85em,11.5px);}
 
   // 試合カード（一覧用）
   function matchCard(info, m) {
-    const curEv = (state.events || []).find(e => e.id === currentEventId);
+    const curEv = ev0(m);   // この試合の種目（2種目表示でも正しく）
     const st = m.state === "final" ? "final" : m.state === "playing" ? "playing" : m.state === "calling" ? "calling" : "waiting";
     const stTxt = { final: "終了", playing: "試合中", calling: "招集中", waiting: "これから" }[st];
     const row = (side, team, score) => {
@@ -1031,7 +1307,8 @@ small{font-size:max(.85em,11.5px);}
     const d = document.createElement("div");
     d.className = "mc st-" + st;
     d.innerHTML = `<div class="mcHead"><span class="rn">${escapeHtml(info.rName(m))}</span>${m.matchNum ? `<span>第${m.matchNum}試合</span>` : ""}<span class="t">${curEv ? timeHtml(m, curEv) : fmtTime(m.scheduledStart) || ""}</span>${m.court ? `<span>${escapeHtml(m.court)}コート</span>` : ""}<span class="stTag ${st}">${stTxt}</span></div>`
-      + `<div class="mcTeams">${row("A", m.teamA, m.scoreA)}<span class="mcVs">vs</span>${row("B", m.teamB, m.scoreB)}</div>`;
+      + `<div class="mcTeams">${row("A", m.teamA, m.scoreA)}<span class="mcVs">vs</span>${row("B", m.teamB, m.scoreB)}</div>`
+      + (curEv && m.state !== "final" && refsOf(m, curEv).length ? `<div class="mcRef">🟨 審判 ${refsOf(m, curEv).map(r => myName(r, r)).join("・")}</div>` : "");
     return d;
   }
   // 終了した試合（1行）
@@ -1071,16 +1348,20 @@ small{font-size:max(.85em,11.5px);}
     return d;
   }
   // 「いま試合中」の簡易表示（表のとき用）
+  const myName = (label, team) => prefs.team && team === prefs.team ? `<mark class="me">${escapeHtml(label)}</mark>` : escapeHtml(label);
+  const ev0 = (m) => (state.events || []).find(e => [...(e.matches || []), ...(e.loserMatches || [])].includes(m)) || {};
   function nowStrip(info) {
     const d = document.createElement("div");
     d.className = "nowStrip";
     d.innerHTML = info.now.map(m => `<div class="ns"><span class="stTag ${m.state === "calling" ? "calling" : "playing"}">${m.state === "calling" ? "招集中" : "試合中"}</span>`
       + `<span>${m.court ? escapeHtml(m.court) + "コート" : ""} ${m.matchNum ? "第" + m.matchNum + "試合" : ""}</span>`
-      + `<b>${escapeHtml(info.nameOf(m, "A"))} <i>vs</i> ${escapeHtml(info.nameOf(m, "B"))}</b></div>`).join("");
+      + `<b>${myName(info.nameOf(m, "A"), m.teamA)} <i>vs</i> ${myName(info.nameOf(m, "B"), m.teamB)}</b>`
+      + (refsOf(m, ev0(m)).length ? `<span class="nsRef">🟨 審判 ${refsOf(m, ev0(m)).map(r => myName(r, r)).join("・")}</span>` : "") + `</div>`).join("");
     return d;
   }
 
   // ── 試合一覧（スマホ向け）────────────────────────
+  const openRounds = new Map();
   function buildMatchList(ev, info = analyze(ev)) {
     const wrap = document.createElement("div");
     wrap.className = "ml";
@@ -1111,7 +1392,9 @@ small{font-size:max(.85em,11.5px);}
       const allDone = fin === g.list.length;
       const box = document.createElement("details");
       box.className = "mlRoundBox";
-      box.open = gi === curIdx;
+      const ok = ev.id + "|" + g.name;
+      box.open = openRounds.has(ok) ? openRounds.get(ok) : gi === curIdx;      // 自分で開け閉めした回戦はそのまま
+      box.addEventListener("toggle", () => openRounds.set(ok, box.open));
       const h = document.createElement("summary");
       h.className = "mlRound" + (g.name === "決勝" ? " final" : "");
       h.innerHTML = `${escapeHtml(g.name)} <small>${allDone ? "すべて終了" : `${fin}/${g.list.length} 終了`}</small>`;
@@ -1235,7 +1518,7 @@ small{font-size:max(.85em,11.5px);}
   function rotSec() { return Math.max(0, Number(prefs.rotate) || 0); }
   function paintRot() {
     const bar = el("rotBar"), n = (state?.events || []).length, sec = rotSec();
-    const on = !!sec && n > effectiveCols();
+    const on = !!sec && (n > effectiveCols() || isSignage());
     bar.classList.toggle("hidden", !on);
     if (!on) return;
     const paused = Date.now() < rot.pausedUntil;
@@ -1272,11 +1555,13 @@ small{font-size:max(.85em,11.5px);}
   setInterval(() => {
     if (!state) return;
     const sec = rotSec(), evs = state.events || [], cols = effectiveCols();
-    if (!sec || evs.length <= cols) { paintRot(); return; }
+    if (!sec || (evs.length <= cols && !isSignage())) { paintRot(); return; }
     if (Date.now() < rot.pausedUntil) { paintRot(); return; }
     if (Date.now() - rot.t0 >= sec * 1000) {
-      const i = Math.max(0, evs.findIndex(e => e.id === currentEventId));
-      currentEventId = evs[(i + cols) % evs.length].id;
+      // 掲示モードは「いまのコート」→ 種目 → … の順に回る
+      const seq = isSignage() ? ["__courts", ...evs.map(e => e.id)] : evs.map(e => e.id);
+      const i = Math.max(0, seq.indexOf(currentEventId));
+      currentEventId = seq[(i + (currentEventId === "__courts" ? 1 : cols)) % seq.length];
       userPickedEvent = true; rot.t0 = Date.now();
       slideTo(() => { renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracket").scrollTop = 0; el("bracket2").scrollTop = 0; });
     }

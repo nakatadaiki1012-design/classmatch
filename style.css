@@ -1048,3 +1048,12 @@ small { font-size: max(0.85em, 11.5px); }
 .autoCallOpt { justify-content: flex-start; text-align: left; }
 .autoCallOpt input { flex: 0 0 auto; }
 .autoCallOpt { flex-direction: row !important; align-items: center !important; gap: 8px !important; }
+/* 審判（結果入力画面）*/
+.refRow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0 2px; padding:6px 8px; border:1.5px dashed #fcd34d; border-radius:10px; background:#fffdf3; }
+.refLbl { font-weight:800; color:#854d0e; }
+.refChips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; flex:1; }
+.refChip { background:#fef3c7; border:1px solid #fcd34d; border-radius:999px; padding:2px 4px 2px 10px; font-weight:800; display:inline-flex; align-items:center; gap:4px; }
+.refChip.auto { padding-right:10px; background:#fff; }
+.refChip button { border:0; background:transparent; font-size:16px; cursor:pointer; min-height:0; padding:0 4px; }
+.refAutoNote { color:var(--muted); }
+#mRefAdd { max-width:170px; }

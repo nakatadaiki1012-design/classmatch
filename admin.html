@@ -384,6 +384,7 @@
               <!-- よく使うボタン -->
               <button id="btnEditMatchups" class="ghost small">✏️ 組み合せ</button>
               <button id="btnEditSchedule" class="ghost small">⏳ 時間・順序</button>
+              <button id="btnRefAuto" class="ghost small">🟨 審判</button>
               <!-- 折りたたみ（その他） -->
               <details style="display:inline-block; position:relative;">
                 <summary class="ghost small" style="cursor:pointer; list-style:none; padding:3px 8px; border:1px solid var(--border2); border-radius:4px; font-size:12px; background:var(--surface2);">▾ その他</summary>
@@ -720,6 +721,12 @@
         <button id="mSave" class="primary scoreSave" disabled>この点数で確定</button>
       </details>
 
+      <!-- 審判 -->
+      <div class="refRow">
+        <span class="refLbl">🟨 審判</span>
+        <span id="mRefChips" class="refChips"></span>
+        <select id="mRefAdd" aria-label="審判のクラスを追加"><option value="">＋ クラスを追加</option></select>
+      </div>
       <!-- 新しいステータスボタン群 -->
       <div class="modalStatusRow">
         <button id="mStatusCalling" class="ghost btnCalling">📢 招集中にする</button>

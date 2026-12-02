@@ -946,6 +946,7 @@
     // 進行状況の更新と同時にダッシュボードも更新する
     renderDashboard();
     renderCourtBoard();
+    paintRefAutoBtn();
   }
 
   // コートごとの進行: いま（試合中・招集中）と次の試合。タップで結果入力を開く
@@ -1224,6 +1225,7 @@
           </select></label>
         <label>試合(分) <input class="matchMin" type="number" min="1" value="${Number(v.matchMinutes ?? 10)}" style="width:75px"/></label>
         <label>入替(分) <input class="turnMin"  type="number" min="0" value="${Number(v.turnoverMinutes ?? 2)}" style="width:75px"/></label>
+        <label title="教室などからこの会場まで歩く時間。生徒の画面に「○時○分ごろ移動を始めよう」と出ます">移動(分) <input class="moveMin" type="number" min="0" max="30" value="${v.moveMinutes != null ? Number(v.moveMinutes) : ""}" placeholder="0" style="width:70px"/></label>
         <label>コート名 <input class="courts" value="${escapeHtml(v.courts ?? "A,B")}" placeholder="例：A,B" style="width:170px"/></label>
         <label>開始 <input class="startTime" type="time" value="${escapeHtml(v.startTime ?? "09:00")}"/></label>
 
@@ -1290,6 +1292,7 @@
         x: card.querySelector(".genX")?.checked ?? false,
         matchMinutes: Number(card.querySelector(".matchMin").value),
         turnoverMinutes: Number(card.querySelector(".turnMin").value),
+        moveMinutes: Number(card.querySelector(".moveMin")?.value) || 0,
         courts: (card.querySelector(".courts").value || "A").trim(),
         startTime: card.querySelector(".startTime").value || "09:00",
         participants: Number(card.querySelector(".participants")?.value) || null,   // 空欄 = 全クラス
@@ -2458,6 +2461,17 @@
   }
 
   if (el("btnEditMatchups")) el("btnEditMatchups").onclick = () => openEditMatchupsModal(false);
+  // 審判の自動割り当て（同じ競技の全種目＝同じコートを使う男女まとめて）
+  function paintRefAutoBtn() { const b = el("btnRefAuto"); if (b && currentEvent) b.textContent = currentEvent.refAuto ? "🟨 審判: 自動 ON" : "🟨 審判: 自動 OFF"; }
+  if (el("btnRefAuto")) el("btnRefAuto").onclick = () => {
+    if (!currentEvent) return;
+    const on = !currentEvent.refAuto;
+    if (!confirm(on ? `「${currentEvent.sportName}」の審判を、そのコートで1つ前の試合に負けたクラスにします。\n（試合ごとに結果入力画面から別のクラスにも変えられます）` : `「${currentEvent.sportName}」の審判の自動割り当てをやめますか？（手で入れた審判はそのまま）`)) return;
+    pushUndoState();
+    state.events.forEach(e => { if (e.sportName === currentEvent.sportName) { if (on) e.refAuto = true; else delete e.refAuto; } });
+    saveState(); renderEventDetail(currentEvent.id);
+    toast(on ? "審判を自動で割り当てました（生徒の画面に出ます）" : "審判の自動割り当てをやめました", "success", 2500);
+  };
   if (el("btnEditLoserMatchups")) el("btnEditLoserMatchups").onclick = () => openEditMatchupsModal(true);
 
   const closeMatchups = () => el("editMatchupsModal").classList.add("hidden");
@@ -3169,6 +3183,7 @@
     renderMatchButtons();
     renderDashboard();
     renderCourtBoard();
+    paintRefAutoBtn();
   }
 
   // 表の向き（自動 → 横型 → 縦型）。生徒用画面の初期設定にも使われる
@@ -3870,6 +3885,7 @@
       b.classList.toggle("lost", !!m.winner && m.winner !== side);
     }
     el("mAutoCall").checked = state.tournament.autoCall !== false;
+    paintRefRow(m);
     const league = currentEvent.format === "league";
     el("mDraw").classList.toggle("hidden", !league);
     el("mDraw").disabled = !ready;
@@ -3926,6 +3942,32 @@
     save.disabled = !(r.ok && r.winner);
     save.textContent = r.ok && r.winner ? `この点数で確定（${formatTeamName(r.winner === "A" ? el("mTeamA").textContent : el("mTeamB").textContent)} の勝ち）` : "この点数で確定";
     hint.textContent = r.msg || (r.ok && !r.winner ? "同点です。勝ったクラスのボタンを押してください" : "点数を入れて勝ったクラスを押すと、点数も一緒に記録されます");
+  }
+
+  // ── 審判 ──（生徒用画面と同じ決まり: 試合ごとに入れたクラス、なければ自動=そのコートの前の試合で負けたクラス）
+  function refsOfAdmin(m, ev) {
+    if (Array.isArray(m.referees) && m.referees.length) return m.referees;
+    if (!ev?.refAuto || !m.court) return [];
+    const seq = [];
+    state.events.forEach(e => { if (e.sportName !== ev.sportName) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (!x.isBye && x.court === m.court) seq.push(x); }); });
+    seq.sort((a, b) => (a.scheduledStart || "").localeCompare(b.scheduledStart || "") || ((+a.matchNum || 0) - (+b.matchNum || 0)));
+    const prev = seq[seq.indexOf(m) - 1];
+    if (!prev) return [];
+    if (prev.state === "final") { if (prev.draw || !prev.winner) return []; const l = prev.winner === "A" ? prev.teamB : prev.teamA; return l ? [l] : []; }
+    return [`第${prev.matchNum || "?"}試合の負け`];
+  }
+  function paintRefRow(m) {
+    const chips = el("mRefChips"), add = el("mRefAdd"); if (!chips || !add) return;
+    const manual = Array.isArray(m.referees) && m.referees.length;
+    const shown = refsOfAdmin(m, currentEvent);
+    chips.innerHTML = shown.length
+      ? shown.map(r => `<span class="refChip${manual ? "" : " auto"}">${escapeHtml(formatTeamName(r) || r)}${manual ? `<button type="button" data-r="${escapeHtml(r)}" aria-label="外す">×</button>` : ""}</span>`).join("")
+        + (manual ? "" : `<small class="refAutoNote">（自動）</small>`)
+      : `<small class="refAutoNote">なし</small>`;
+    const used = new Set([m.teamA, m.teamB, ...(manual ? m.referees : [])]);
+    add.innerHTML = `<option value="">＋ クラスを追加</option>` + (state.tournament.classes || []).filter(c => !used.has(c)).map(c => `<option>${escapeHtml(c)}</option>`).join("");
+    chips.querySelectorAll("button[data-r]").forEach(b => b.onclick = () => { m.referees = m.referees.filter(x => x !== b.dataset.r); if (!m.referees.length) delete m.referees; saveState(); paintRefRow(m); renderEventDetail(currentEvent.id); });
+    add.onchange = () => { const v = add.value; if (!v) return; m.referees = [...(manual ? m.referees : []), v]; saveState(); paintRefRow(m); renderEventDetail(currentEvent.id); };
   }
 
   function closeResultModal() {
