@@ -475,7 +475,8 @@
         state.events = rEvents; state.tournament.structTs = rT.structTs || 0;
         if (rT.classes) state.tournament.classes = toArr(rT.classes);
         // 大会名・日付・場所も共有されている方に合わせる（参加した端末の初期値で上書きしない）
-        ["name", "date", "place", "tickerText"].forEach(k => { if (rT[k]) state.tournament[k] = rT[k]; });
+        ["name", "date", "place", "tickerText", "mode"].forEach(k => { if (rT[k]) state.tournament[k] = rT[k]; });
+        if (rT.days) state.tournament.days = toArr(rT.days);
         if (rT.bracketOrient) state.tournament.bracketOrient = rT.bracketOrient;
         metaChanged = true;
         changed = true;
@@ -493,6 +494,11 @@
           else if (strip(r) !== strip(m)) localNewer = true;
         }));
       });
+    }
+    // 雨天の切り替えは、あとから切り替えた方に合わせる
+    if (JSON.stringify(rT.weather || {}) !== JSON.stringify(state.tournament.weather || {})) {
+      if ((rT.weatherTs || 0) > (state.tournament.weatherTs || 0)) { state.tournament.weather = rT.weather || {}; state.tournament.weatherTs = rT.weatherTs; changed = true; }
+      else localNewer = true;
     }
     if (changed) {
       takeSnap();
@@ -1228,6 +1234,14 @@
     { key: "volley", name: "バレー", venue: "テニスコート" },
     { key: "soccer", name: "サッカー", venue: "グラウンド" },
   ];
+  // 実際に作る種目。雨天時は サッカー → 男女混合ドッジボール（武道場）、バレー → 卓球（卓球場）、バスケはそのまま（要項）
+  // 卓球の組み合わせはバレーの番号を使う
+  const KY_BUILD = [
+    { key: "basket", name: "バスケ", venue: "体育館" },
+    { key: "volley", name: "バレー", venue: "テニスコート", rain: "sun" },
+    { key: "soccer", name: "サッカー", venue: "グラウンド", rain: "sun" },
+    { key: "table", name: "卓球", venue: "卓球場", rain: "rain", nums: "volley" },
+  ];
   const KY_GROUPS = ["A", "B", "C", "D", "E", "F"];
   const KY_PAIRS = [[0, 1], [1, 2], [2, 3], [0, 2], [1, 3], [0, 3]];          // Excelの順: A-B, B-C, C-D, A-C, B-D, A-D
   const circled = (n) => n <= 20 ? String.fromCharCode(0x2460 + n - 1) : String.fromCharCode(0x3251 + n - 21);
@@ -1238,8 +1252,9 @@
   function buildTwoDay(cfg) {
     const events = [];
     const blankM = (o) => Object.assign({ teamA: null, teamB: null, scoreA: null, scoreB: null, winner: null, state: "pending", isBye: false }, o);
-    for (const sp of KY_SPORTS) for (const g of ["M", "F"]) {
-      const nums = cfg.nums[`${sp.key}-${g}`] || {};
+    for (const sp of KY_BUILD) for (const g of ["M", "F"]) {
+      const nums = cfg.nums[`${sp.nums || sp.key}-${g}`] || {};
+      const rain = sp.rain ? { rain: sp.rain } : {};
       const byPos = []; Object.entries(nums).forEach(([c, n]) => { byPos[Number(n) - 1] = c; });
       const court = sp.venue + (g === "M" ? "A" : "B");
       const gl = g === "M" ? "男子" : "女子";
@@ -1252,7 +1267,7 @@
           scheduledStart: kyAt(cfg.d1, cfg.start, k * (cfg.d1Min + cfg.d1Gap)), matchNum: k + 1 }));
         k++;
       }));
-      events.push({ id: d1id, sportName: sp.name, gender: g, format: "league", day: 1, venue: `${sp.key}#1`, fixedSchedule: true,
+      events.push({ id: d1id, sportName: sp.name, gender: g, format: "league", day: 1, venue: `${sp.key}#1`, fixedSchedule: true, ...rain,
         settings: { matchMinutes: cfg.d1Min, turnoverMinutes: cfg.d1Gap, courts: court, startTime: cfg.start, moveMinutes: cfg.move || 0 }, matches: d1 });
       // ── 2日目: 上位・下位トーナメント（12クラス。①⑥の勝者は準決勝へ）＋1回戦敗者戦 ──
       const q = (G, r) => ({ ev: d1id, g: G, r, label: `リーグ${G} ${r}位` });
@@ -1288,12 +1303,67 @@
         [[1, 2], [3, 4], [5, 6]].forEach(([a, b], i) => lms.push(blankM(Object.assign({ round: 1, slot: i, isLoserMatch: true,
           lsrcA: first[a], lsrcB: first[b], qA: `${circled(T.base + a)}の負け`, qB: `${circled(T.base + b)}の負け` }, num(T.cons + i + 1)))));
         events.push({ id: `d2-${sp.key}-${g}-${T.tier}`, sportName: sp.name + T.name, gender: g, format: "tournament", day: 2, tier: T.tier,
-          venue: `${sp.key}#2`, fixedSchedule: true, loserLabel: "1回戦敗者戦",
+          venue: `${sp.key}#2`, fixedSchedule: true, loserLabel: "1回戦敗者戦", ...rain,
           settings: { matchMinutes: cfg.d2Min, turnoverMinutes: cfg.d2Gap, courts: court, startTime: cfg.start, moveMinutes: cfg.move || 0 },
           matches: ms, loserMatches: lms });
       }
     }
+    // ── 雨天時: 男女混合ドッジボール（両日とも24チームのトーナメント＋1回戦敗退トーナメント。1試合4分・試合間2分）──
+    const dn = cfg.nums["soccer-M"] || {};                     // 組み合わせはサッカー男子の番号（Excelと同じ）
+    const dPos = []; Object.entries(dn).forEach(([c, n]) => { dPos[Number(n) - 1] = c; });
+    [[1, cfg.d1], [2, cfg.d2]].forEach(([day, date]) => events.push(buildDodge(day, date, cfg, dPos, blankM)));
     return events;
+  }
+  // 24チーム: 1回戦 ①〜⑫ → 2回戦 ⑲〜㉒（①⑥⑦⑫の勝者は準々決勝へ）→ 準々決勝 ㉕〜㉘ → 準決勝 ㉛㉜ → 決勝 ㉞
+  // 1回戦敗退トーナメント: ⑬〜⑱ → ㉓㉔（⑬⑱の勝者は次へ）→ ㉙㉚ → 決勝 ㉝（Excel「ドッジボールトーナメント」と同じ形・時刻）
+  function buildDodge(day, date, cfg, pos, blankM) {
+    const court = "武道場", MIN = 4, GAP = 2;
+    const num = (n) => ({ matchNum: n, scheduledStart: kyAt(date, cfg.start, (n - 1) * (MIN + GAP)), court });
+    const T = (i) => pos[i - 1] || null;                       // 番号 i のクラス
+    const nx = (r, s, L) => ({ nextMatchKey: `${L ? "L" : "R"}${r + 1}-${s >> 1}`, nextSlot: s % 2 ? "B" : "A" });
+    const ms = [], lms = [];
+    // 1回戦（16枠）: 相手なしの枠は 2回戦で直接対戦する①⑥⑦⑫のクラス
+    const r1 = { 2: [2, 3, 4], 3: [3, 5, 6], 4: [4, 7, 8], 5: [5, 9, 10], 10: [8, 15, 16], 11: [9, 17, 18], 12: [10, 19, 20], 13: [11, 21, 22] };
+    const byeTeam = { 0: 1, 1: 2, 6: 11, 7: 12, 8: 13, 9: 14, 14: 23, 15: 24 };
+    for (let s = 0; s < 16; s++) {
+      const m = blankM(Object.assign({ round: 1, slot: s, court }, nx(1, s)));
+      if (r1[s]) Object.assign(m, num(r1[s][0]), { teamA: T(r1[s][1]), teamB: T(r1[s][2]) });
+      else Object.assign(m, { teamA: T(byeTeam[s]), isBye: true, state: "final", winner: "A", matchNum: null });
+      ms.push(m);
+    }
+    // 2回戦（8枠）: ①⑥⑦⑫ はここで1回戦をする
+    const r2 = { 0: [1, 1, 2], 1: [19], 2: [20], 3: [6, 11, 12], 4: [7, 13, 14], 5: [21], 6: [22], 7: [12, 23, 24] };
+    for (let s = 0; s < 8; s++) {
+      const m = blankM(Object.assign({ round: 2, slot: s }, nx(2, s), num(r2[s][0])));
+      if (r2[s].length === 3) Object.assign(m, { teamA: T(r2[s][1]), teamB: T(r2[s][2]) });
+      ms.push(m);
+    }
+    [25, 26, 27, 28].forEach((n, s) => ms.push(blankM(Object.assign({ round: 3, slot: s }, nx(3, s), num(n)))));
+    [31, 32].forEach((n, s) => ms.push(blankM(Object.assign({ round: 4, slot: s }, nx(4, s), num(n)))));
+    ms.push(blankM(Object.assign({ round: 5, slot: 0 }, num(34))));
+    // 1回戦敗退トーナメント（1回戦 ①〜⑫ の負けどうし）
+    const first = { 1: "R2-0", 2: "R1-2", 3: "R1-3", 4: "R1-4", 5: "R1-5", 6: "R2-3", 7: "R2-4", 8: "R1-10", 9: "R1-11", 10: "R1-12", 11: "R1-13", 12: "R2-7" };
+    const lose = (m, a, b) => Object.assign(m, { lsrcA: first[a], lsrcB: first[b], qA: `${circled(a)}の負け`, qB: `${circled(b)}の負け` });
+    const l1 = { 2: [14, 3, 4], 3: [15, 5, 6], 4: [16, 7, 8], 5: [17, 9, 10] };
+    for (let s = 0; s < 8; s++) {
+      const m = blankM(Object.assign({ round: 1, slot: s, isLoserMatch: true, court }, nx(1, s, true)));
+      if (l1[s]) { Object.assign(m, num(l1[s][0])); lose(m, l1[s][1], l1[s][2]); }
+      else Object.assign(m, { isBye: true, state: "final", winner: "A", matchNum: null });
+      lms.push(m);
+    }
+    const l2 = { 0: [13, 1, 2], 1: [23], 2: [24], 3: [18, 11, 12] };
+    for (let s = 0; s < 4; s++) {
+      const m = blankM(Object.assign({ round: 2, slot: s, isLoserMatch: true }, nx(2, s, true), num(l2[s][0])));
+      if (l2[s].length === 3) lose(m, l2[s][1], l2[s][2]);
+      lms.push(m);
+    }
+    [29, 30].forEach((n, s) => lms.push(blankM(Object.assign({ round: 3, slot: s, isLoserMatch: true }, nx(3, s, true), num(n)))));
+    lms.push(blankM(Object.assign({ round: 4, slot: 0, isLoserMatch: true }, num(33))));
+    return { id: `d${day}-dodge-X`, sportName: "ドッジ", gender: "X", format: "tournament", day, rain: "rain",
+      ...(day === 2 ? { pointTier: "upper" } : {}),
+      venue: `dodge#${day}`, fixedSchedule: true, loserLabel: "1回戦敗退トーナメント",
+      settings: { matchMinutes: MIN, turnoverMinutes: GAP, courts: court, startTime: cfg.start, moveMinutes: 0 },
+      matches: ms, loserMatches: lms };
   }
   // 2日目の枠を、1日目の順位・1回戦の結果から埋める（リーグが全部終わったら自動で）
   function deriveAll() {
@@ -1307,7 +1377,7 @@
       const r = st[src.r - 1]; if (r?.lot) warns.push(`リーグ${src.g}（${state.events.find(e => e.id === src.ev)?.sportName}）に同じ成績のクラスがあります。くじで順位を決めてください`);
       return r ? r.team : null;
     };
-    state.events.filter(e => e.day === 2).forEach(ev => {
+    state.events.filter(e => e.day === 2 || (e.loserMatches || []).some(m => m.lsrcA)).forEach(ev => {
       const all = [...ev.matches, ...(ev.loserMatches || [])];
       const setSide = (m, key, team) => {
         if (m[key] === team) return;
@@ -2323,9 +2393,23 @@
     const today = new Date(); const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const past = days.filter(d => d.date <= ymd); return (past[past.length - 1] || days[0]).n;
   }
+  // 雨天の切り替え（その日の天気で使う種目だけを出す）
+  const isActiveEv = (ev) => !window.CMCore?.isActive || window.CMCore.isActive(ev, state);
+  const hasRainPlan = () => state.events.some(e => e.rain);
+  function setWeather(day, w) {
+    const cur = window.CMCore.weatherOf(state, day);
+    if (cur === w) return;
+    const msg = w === "rain" ? `${day}日目を「雨天の予定」にします。\nサッカー → 男女混合ドッジボール（武道場）、バレー → 卓球（卓球場）に切り替わり、生徒・体育委員の画面にも反映されます。よろしいですか？`
+      : `${day}日目を「晴れの予定」に戻します。生徒・体育委員の画面にも反映されます。よろしいですか？`;
+    if (!confirm(msg)) return;
+    state.tournament.weather = Object.assign({}, state.tournament.weather || {}, { ["d" + day]: w });
+    state.tournament.weatherTs = Date.now();
+    saveState(); renderEvents();
+    toast(w === "rain" ? `☔ ${day}日目は雨天の予定に切り替えました` : `☀ ${day}日目は晴れの予定に戻しました`, "success", 4000);
+  }
   function allCourts() {
     const g = new Map(), day = hubDay();
-    state.events.forEach(ev => { if (day && ev.day && ev.day !== day) return; [...ev.matches, ...(ev.loserMatches || [])].forEach(m => {
+    state.events.forEach(ev => { if (day && ev.day && ev.day !== day) return; if (!isActiveEv(ev)) return; [...ev.matches, ...(ev.loserMatches || [])].forEach(m => {
       if (m.isBye || !m.court) return;
       const k = window.CMCore.venueKey(ev) + "|" + m.court;
       if (!g.has(k)) g.set(k, { key: k, sport: (ev.sportName || "").replace(/(上位|下位)$/, ""), court: m.court, list: [] });
@@ -2345,7 +2429,10 @@
     const gl = (ev) => (ev.gender === "F" ? "女子" : ev.gender === "M" ? "男子" : "混合") + (ev.tier === "upper" ? "・上位" : ev.tier === "lower" ? "・下位" : "") + (ev.group ? "" : "");
     const days = state.tournament.days, curDay = hubDay();
     const dayChips = days?.length ? `<div class="chChips dayChips">` + days.map(d => `<button class="chChip day${d.n === curDay ? " on" : ""}" data-day="${d.n}">${d.n}日目<small>${escapeHtml(d.date.slice(5).replace("-", "/"))}</small></button>`).join("") + `</div>` : "";
-    const chips = dayChips + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
+    const wNow = curDay && hasRainPlan() ? window.CMCore.weatherOf(state, curDay) : null;
+    const wxChips = !wNow ? "" : isInput() ? `<div class="chLead">${wNow === "rain" ? "☔ " + curDay + "日目は<b>雨天の予定</b>です" : "☀ " + curDay + "日目は晴れの予定です"}</div>`
+      : `<div class="chChips wxChips"><button class="chChip wx${wNow === "sun" ? " on" : ""}" data-w="sun">☀ 晴れの予定</button><button class="chChip wx${wNow === "rain" ? " on" : ""}" data-w="rain">☔ 雨天の予定</button><small class="wxNote">${curDay}日目の天気（切り替えると全員の画面が変わります）</small></div>`;
+    const chips = dayChips + wxChips + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
       + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`;
     let body = "";
     if (!sel) {
@@ -2379,7 +2466,8 @@
       }).join("") + `</details>`;
     }
     hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? "担当コート" : "いまのコート"}</b></div>` + chips + body;
-    hub.querySelectorAll(".chChip:not(.day)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
+    hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
+    hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));
     hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderCourtHub(); });
     hub.querySelectorAll(".chT, .chDoneRow").forEach(b => b.onclick = () => openMatchIn(b.dataset.ev, b.dataset.key));
     hub.querySelectorAll(".chQ button").forEach(b => b.onclick = () => {
@@ -2450,7 +2538,8 @@
       state.tournament.date = cfg.d1;
       state.tournament.structTs = Date.now();
       saveState(); renderEvents();
-      toast(`1日目 ${state.events.filter(e => e.day === 1).length}種目（各36試合）・2日目 ${state.events.filter(e => e.day === 2).length}トーナメントを作りました`, "success", 4000);
+      const sunny = state.events.filter(e => e.rain !== "rain");
+      toast(`1日目 ${sunny.filter(e => e.day === 1).length}種目（各36試合）・2日目 ${sunny.filter(e => e.day === 2).length}トーナメントを作りました（雨天用の卓球・ドッジボールも作成済み）`, "success", 5000);
     };
   }
 
@@ -2472,7 +2561,9 @@
       return;
     }
     hint.textContent = "";
-    const docs = [...state.events];   // 競技を入力した順（男子→女子→混合）
+    const docs = state.events.filter(isActiveEv);   // 競技を入力した順（男子→女子→混合）。その日の天気で使わない種目は出さない
+    const hidden = state.events.length - docs.length;
+    if (hidden) hint.textContent = `${hidden}種目は${state.events.some(e => e.rain === "rain" && !isActiveEv(e)) ? "雨天用" : "晴れ用"}のため表示していません（上の「☀ 晴れの予定／☔ 雨天の予定」で切り替え）`;
     for (const e of docs) {
       const card = document.createElement("div");
       card.className = "eventCard";

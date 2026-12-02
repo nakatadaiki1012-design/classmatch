@@ -669,7 +669,7 @@ body.hasAlert main{padding-bottom:90px;}
   // Firebase は空の配列を保存しない／まばらな配列をオブジェクトで返すので、配列に整える
   function fromFirebase(data) {
     const events = toArr(data.events).map(ev => Object.assign({}, ev, { matches: toArr(ev.matches), loserMatches: ev.loserMatches ? toArr(ev.loserMatches) : undefined }));
-    const t = Object.assign({}, data.tournament || {}); t.classes = toArr(t.classes);
+    const t = Object.assign({}, data.tournament || {}); t.classes = toArr(t.classes); if (t.days) t.days = toArr(t.days);
     return { tournament: t, events };
   }
   const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 10 ? "たった今" : s < 60 ? s + "秒前" : s < 3600 ? Math.floor(s / 60) + "分前" : Math.floor(s / 3600) + "時間前"; };
@@ -762,6 +762,8 @@ body.hasAlert main{padding-bottom:90px;}
 
   function renderAll() {
     if (!state) { showError(); return; }
+    // 雨天の切り替え: その日の天気で使わない種目（晴れ用／雨天用）は表示しない
+    if (state.events && window.CMCore?.isActive) state = Object.assign({}, state, { events: state.events.filter(ev => window.CMCore.isActive(ev, state)) });
     el("loadingMsg").classList.add("hidden");
     el("errorMsg").classList.add("hidden");
     el("viewerContent").classList.remove("hidden");
@@ -783,7 +785,8 @@ body.hasAlert main{padding-bottom:90px;}
       total += ms.length;
       done  += ms.filter(m=>m.state==="final"&&(m.winner||m.draw)).length;
     }
-    el("headerSub").innerHTML = [t.date, t.place, total ? `全体 ${done}/${total} 試合終了` : ""].filter(Boolean).map(x => nw(x)).join(" ・ ");
+    const rainDays = (t.days || []).filter(d => window.CMCore?.weatherOf(state, d.n) === "rain").map(d => d.n + "日目");
+    el("headerSub").innerHTML = [t.date, t.place, total ? `全体 ${done}/${total} 試合終了` : "", rainDays.length ? `☔ ${rainDays.join("・")}は雨天の予定` : ""].filter(Boolean).map(x => nw(x)).join(" ・ ");
 
     // 描き直してもスクロール位置・横スクロールを保つ（読んでいる途中で飛ばない）
     const y = window.scrollY, xs = [el("bracket").scrollLeft, el("bracket2").scrollLeft];

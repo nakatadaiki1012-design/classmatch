@@ -157,6 +157,8 @@
         name: t.name || "", date: t.date || "", place: t.place || "",
         classes: t.classes || [], bracketOrient: t.bracketOrient === "v" ? "v" : "h",
         tickerText: t.tickerText || "", updatedAt: t.updatedAt || "", structTs: t.structTs || 0,
+        weather: t.weather || {}, weatherTs: t.weatherTs || 0,
+        days: t.days || [], mode: t.mode || "",
       },
       events: state.events || [],
     };

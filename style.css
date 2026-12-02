@@ -1132,3 +1132,8 @@ body.roleInput:not(.showTree) #eventView #firstHint { display:none !important; }
 .lgGh span { color:#15803d; font-size:12px; }
 .lgStandA tr.lot td { background:#fff7ed; } .lgStandA .rk small { display:block; font-size:11.5px; color:#c2410c; }
 .tbdName { color:#94a3b8; font-weight:600; }
+/* 雨天の切り替え */
+.wxChips { align-items:center; }
+.chChip.wx.on[data-w="rain"] { background:#1d4ed8; border-color:#1d4ed8; }
+.chChip.wx.on[data-w="sun"] { background:#d97706; border-color:#d97706; }
+.wxNote { font-size:12px; color:var(--muted); font-weight:600; }

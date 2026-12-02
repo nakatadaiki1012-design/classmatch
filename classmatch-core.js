@@ -66,13 +66,18 @@
     main.filter(m => m.round === R - 1 && m.state === "final" && m.winner && !m.isBye).forEach(m => out.thirds.push(l(m)));
     return out;
   }
+  // 雨天の切り替え（tournament.weather = { d1: "rain" | "sun", d2: ... }）。ev.rain が "sun" の種目は晴れの日だけ、"rain" は雨の日だけ使う
+  function weatherOf(state, day) { const w = state?.tournament?.weather || {}; return w["d" + day] === "rain" ? "rain" : "sun"; }
+  function isActive(ev, state) { return !ev.rain || ev.rain === weatherOf(state, ev.day); }
   function overall(state) {
     const pts = {}, medals = {};
     const add = (t, p, place) => { if (!t) return; pts[t] = (pts[t] || 0) + p; (medals[t] = medals[t] || []).push(place); };
     (state.events || []).forEach(ev => {
-      const tbl = POINTS[ev.tier]; if (!tbl) return;
+      if (!isActive(ev, state)) return;
+      const tier = ev.pointTier || ev.tier;
+      const tbl = POINTS[tier]; if (!tbl) return;
       const pl = placements(ev); if (!pl) return;
-      const tierRank = ev.tier === "upper" ? 0 : 3;            // 上位の順位ほど上（同点のときの比べ方）
+      const tierRank = tier === "upper" ? 0 : 3;            // 上位の順位ほど上（同点のときの比べ方）
       add(pl.first, tbl[0], tierRank + 1); add(pl.second, tbl[1], tierRank + 2); pl.thirds.forEach(t => add(t, tbl[2], tierRank + 3));
     });
     const classes = new Set([...(state.tournament?.classes || []), ...Object.keys(pts)]);
@@ -84,5 +89,5 @@
     return arr;
   }
 
-  window.CMCore = { venueKey, standings, groupsOf, overall, placements, POINTS, addResult };
+  window.CMCore = { venueKey, standings, groupsOf, overall, placements, POINTS, addResult, weatherOf, isActive };
 })();
