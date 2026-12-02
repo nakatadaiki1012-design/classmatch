@@ -1111,3 +1111,24 @@ body.roleInput:not(.showTree) #eventView #firstHint { display:none !important; }
 @media (max-width: 640px) { .toast { padding:6px 10px; font-size:12.5px; } .toastAct { min-height:32px; padding:4px 8px; } }
 .chChip { color:var(--navy); } .chChip.on { color:#fff; }
 .chT, .chT b, .chDoneRow { color:var(--text, #0f172a); }
+/* ── 2日制の入力カード ── */
+.kyCard { border:2px solid #93c5fd; border-radius:12px; background:#f8fbff; padding:8px 12px; margin:8px 0 12px; }
+.kyCard > summary { cursor:pointer; font-weight:900; color:var(--navy); font-size:15px; }
+.kyBody { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.kyRow { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+.kyRow input[type=number] { width:64px; }
+.kyTools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.kyCheck { font-size:13px; font-weight:700; color:#b45309; } .kyCheck.ok { color:#15803d; }
+.kyGridWrap { overflow:auto; max-height:420px; border:1px solid var(--border); border-radius:8px; background:#fff; }
+.kyGrid { border-collapse:collapse; font-size:13px; width:100%; }
+.kyGrid th, .kyGrid td { border:1px solid #e2e8f0; padding:2px 4px; text-align:center; white-space:nowrap; }
+.kyGrid thead th { position:sticky; top:0; background:#eff6ff; z-index:1; font-size:12px; }
+.kyGrid tbody th { background:#f8fafc; position:sticky; left:0; }
+.kyGrid input { width:52px; min-height:32px !important; font-size:15px !important; text-align:center; padding:2px; }
+.kyGrid input.bad { background:#fee2e2; border-color:#ef4444; }
+.lgGroups { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:10px; }
+.lgGroup { border:1.5px solid var(--border); border-radius:12px; padding:8px; background:#fff; }
+.lgGh { font-weight:900; color:var(--navy); margin-bottom:4px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.lgGh span { color:#15803d; font-size:12px; }
+.lgStandA tr.lot td { background:#fff7ed; } .lgStandA .rk small { display:block; font-size:11.5px; color:#c2410c; }
+.tbdName { color:#94a3b8; font-weight:600; }

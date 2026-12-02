@@ -282,7 +282,8 @@
         if (won || mine) g.append(el("rect", { x: x + 1, y: ry + 3, width: 5, height: rowH - 6, rx: 2.5, class: mine ? "bvMineBar" : "bvWinBar" }));
         // 相手が未定なら「第○試合の勝者」（どの試合の勝ち上がりかを示す）
         const feeder = !team && matches.find(x => x.nextMatchKey === key && x.nextSlot === side && !x.isBye && x.matchNum);
-        const label = team ? fit(teamLabel(team), nameMax) : feeder ? fit(textUnits(`第${feeder.matchNum}試合の勝者`) <= nameMax / 0.86 ? `第${feeder.matchNum}試合の勝者` : `第${feeder.matchNum}勝者`, nameMax / 0.86) : "未定";
+        const qLbl = side === "A" ? m.qA : m.qB;                 // 2日制: 「リーグA 1位」「①の負け」
+        const label = team ? fit(teamLabel(team), nameMax) : qLbl ? fit(qLbl, nameMax / 0.86) : feeder ? fit(textUnits(`第${feeder.matchNum}試合の勝者`) <= nameMax / 0.86 ? `第${feeder.matchNum}試合の勝者` : `第${feeder.matchNum}勝者`, nameMax / 0.86) : "未定";
         const nameEl = el("text", { x: x + 11, y: ry + rowH / 2 + 1, class: `bvName ${cls}` + (team ? "" : " tbd"), "font-size": team ? nameFs : fs * 0.86 }, label);
         // 1回戦が不戦勝（シード）で上がってきたクラスに小さく「シード」
         if (team && m.round === 2 && !m.isLoserMatch && textUnits(label) + 2.3 <= (cardW - 22 - ((score != null && score !== "") ? scoreW : 0)) / (nameFs * 1.06)

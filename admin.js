@@ -396,6 +396,7 @@
   }
 
   function saveState() {
+    try { deriveAll(); } catch (e) { console.error(e); }
     stampChanges();
     state.tournament.updatedAt = new Date().toISOString();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -690,6 +691,7 @@
   function displayTeam(matches, m, slotName) {
     const v = slotName === "A" ? m.teamA : m.teamB;
     if (v) return formatTeamName(v);
+    const q = slotName === "A" ? m.qA : m.qB; if (q) return q;          // 2日制: 「リーグA 1位」「①の負け」
     if (m.round <= 1) return "—";
     return placeholderFromFeeder(matches, matchKey(m), slotName);
   }
@@ -960,7 +962,7 @@
     if (!currentEvent) { box.innerHTML = ""; return; }
     const sport = currentEvent.sportName || "";
     const byCourt = {};
-    state.events.forEach(e => { if ((e.sportName || "") !== sport) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => {
+    state.events.forEach(e => { if (window.CMCore.venueKey(e) !== window.CMCore.venueKey(currentEvent)) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => {
       if (x.isBye || x.state === "final" || !x.court) return; (byCourt[x.court] = byCourt[x.court] || []).push({ e, x }); }); });
     const courts = Object.keys(byCourt).sort();
     if (!courts.length) { box.innerHTML = ""; return; }
@@ -1209,6 +1211,120 @@
     const g1 = el("btnGenerateAll");
     if (g1) g1.disabled = dis;
     updateSetupProgress();
+  }
+
+
+  // ══ 2日制クラスマッチ（1日目: 4クラス×6リーグ → 2日目: 上位・下位トーナメント＋1回戦敗者戦）══
+  // 見本の番号（Excel「入力用」シートの番号。1〜4=リーグA、5〜8=B … 21〜24=F）
+  const KY_SAMPLE = {"basket-M": {"1年1組": 4, "1年2組": 19, "1年3組": 23, "1年4組": 24, "1年5組": 16, "1年6組": 12, "1年7組": 8, "1年8組": 20, "2年1組": 14, "2年2組": 15, "2年3組": 18, "2年4組": 22, "2年5組": 10, "2年6組": 11, "2年7組": 7, "2年8組": 3, "3年1組": 9, "3年2組": 13, "3年3組": 21, "3年4組": 5, "3年5組": 17, "3年6組": 1, "3年7組": 6, "3年8組": 2}, "volley-M": {"1年1組": 24, "1年2組": 12, "1年3組": 8, "1年4組": 4, "1年5組": 23, "1年6組": 16, "1年7組": 19, "1年8組": 20, "2年1組": 10, "2年2組": 14, "2年3組": 15, "2年4組": 22, "2年5組": 3, "2年6組": 7, "2年7組": 18, "2年8組": 11, "3年1組": 13, "3年2組": 5, "3年3組": 6, "3年4組": 9, "3年5組": 1, "3年6組": 2, "3年7組": 21, "3年8組": 17}, "soccer-M": {"1年1組": 16, "1年2組": 20, "1年3組": 19, "1年4組": 4, "1年5組": 23, "1年6組": 24, "1年7組": 8, "1年8組": 12, "2年1組": 22, "2年2組": 10, "2年3組": 14, "2年4組": 3, "2年5組": 7, "2年6組": 18, "2年7組": 11, "2年8組": 15, "3年1組": 5, "3年2組": 21, "3年3組": 17, "3年4組": 9, "3年5組": 6, "3年6組": 13, "3年7組": 2, "3年8組": 1}, "basket-F": {"1年1組": 19, "1年2組": 24, "1年3組": 23, "1年4組": 8, "1年5組": 4, "1年6組": 12, "1年7組": 16, "1年8組": 20, "2年1組": 3, "2年2組": 18, "2年3組": 7, "2年4組": 14, "2年5組": 15, "2年6組": 11, "2年7組": 10, "2年8組": 22, "3年1組": 21, "3年2組": 6, "3年3組": 17, "3年4組": 13, "3年5組": 5, "3年6組": 2, "3年7組": 1, "3年8組": 9}, "volley-F": {"1年1組": 16, "1年2組": 23, "1年3組": 12, "1年4組": 20, "1年5組": 19, "1年6組": 24, "1年7組": 8, "1年8組": 4, "2年1組": 15, "2年2組": 18, "2年3組": 11, "2年4組": 22, "2年5組": 10, "2年6組": 14, "2年7組": 7, "2年8組": 3, "3年1組": 17, "3年2組": 13, "3年3組": 21, "3年4組": 6, "3年5組": 9, "3年6組": 1, "3年7組": 5, "3年8組": 2}, "soccer-F": {"1年1組": 4, "1年2組": 16, "1年3組": 24, "1年4組": 8, "1年5組": 12, "1年6組": 23, "1年7組": 20, "1年8組": 19, "2年1組": 14, "2年2組": 10, "2年3組": 7, "2年4組": 3, "2年5組": 15, "2年6組": 22, "2年7組": 11, "2年8組": 18, "3年1組": 9, "3年2組": 21, "3年3組": 2, "3年4組": 1, "3年5組": 13, "3年6組": 6, "3年7組": 17, "3年8組": 5}};
+  const KY_SPORTS = [
+    { key: "basket", name: "バスケ", venue: "体育館" },
+    { key: "volley", name: "バレー", venue: "テニスコート" },
+    { key: "soccer", name: "サッカー", venue: "グラウンド" },
+  ];
+  const KY_GROUPS = ["A", "B", "C", "D", "E", "F"];
+  const KY_PAIRS = [[0, 1], [1, 2], [2, 3], [0, 2], [1, 3], [0, 3]];          // Excelの順: A-B, B-C, C-D, A-C, B-D, A-D
+  const circled = (n) => n <= 20 ? String.fromCharCode(0x2460 + n - 1) : String.fromCharCode(0x3251 + n - 21);
+  function kyAt(dateStr, hhmm, addMin) {
+    const [y, mo, d] = dateStr.split("-").map(Number), [h, mi] = (hhmm || "09:10").split(":").map(Number);
+    return new Date(y, mo - 1, d, h, mi + addMin, 0, 0).toISOString();
+  }
+  function buildTwoDay(cfg) {
+    const events = [];
+    const blankM = (o) => Object.assign({ teamA: null, teamB: null, scoreA: null, scoreB: null, winner: null, state: "pending", isBye: false }, o);
+    for (const sp of KY_SPORTS) for (const g of ["M", "F"]) {
+      const nums = cfg.nums[`${sp.key}-${g}`] || {};
+      const byPos = []; Object.entries(nums).forEach(([c, n]) => { byPos[Number(n) - 1] = c; });
+      const court = sp.venue + (g === "M" ? "A" : "B");
+      const gl = g === "M" ? "男子" : "女子";
+      // ── 1日目: リーグ ──
+      const d1id = `d1-${sp.key}-${g}`, d1 = [];
+      let k = 0;
+      KY_PAIRS.forEach((p, pi) => KY_GROUPS.forEach((G, gi) => {
+        const t = byPos.slice(gi * 4, gi * 4 + 4);
+        d1.push(blankM({ round: pi + 1, slot: gi, group: G, teamA: t[p[0]] || null, teamB: t[p[1]] || null, court,
+          scheduledStart: kyAt(cfg.d1, cfg.start, k * (cfg.d1Min + cfg.d1Gap)), matchNum: k + 1 }));
+        k++;
+      }));
+      events.push({ id: d1id, sportName: sp.name, gender: g, format: "league", day: 1, venue: `${sp.key}#1`, fixedSchedule: true,
+        settings: { matchMinutes: cfg.d1Min, turnoverMinutes: cfg.d1Gap, courts: court, startTime: cfg.start, moveMinutes: cfg.move || 0 }, matches: d1 });
+      // ── 2日目: 上位・下位トーナメント（12クラス。①⑥の勝者は準決勝へ）＋1回戦敗者戦 ──
+      const q = (G, r) => ({ ev: d1id, g: G, r, label: `リーグ${G} ${r}位` });
+      const seedPairs = (r1, r2) => [["A", "B"], ["C", "D"], ["E", "F"], ["B", "A"], ["D", "C"], ["F", "E"]].map(([x, y]) => [q(x, r1), q(y, r2)]);
+      const tiers = [{ tier: "upper", name: "上位", pairs: seedPairs(1, 2), base: 0, cons: 12, r2: 18, sf: 22, f: 26 },
+                     { tier: "lower", name: "下位", pairs: seedPairs(3, 4), base: 6, cons: 15, r2: 20, sf: 24, f: 27 }];
+      for (const T of tiers) {
+        const ms = [], lms = [], P = T.pairs;
+        const num = (n) => ({ matchNum: n, scheduledStart: kyAt(cfg.d2, cfg.start, (n - 1) * (cfg.d2Min + cfg.d2Gap)), court });
+        const side = (o, sd, src) => { o["src" + sd] = { ev: src.ev, g: src.g, r: src.r }; o["q" + sd] = src.label; };
+        // 1回戦（8枠。0,1,6,7 は相手なし＝①⑥の2チームが2回戦の枠で対戦）
+        for (let s = 0; s < 8; s++) {
+          const m = blankM({ round: 1, slot: s, nextMatchKey: `R2-${s >> 1}`, nextSlot: s % 2 ? "B" : "A", court });
+          if (s === 0 || s === 1 || s === 6 || s === 7) {
+            const src = s === 0 ? P[0][0] : s === 1 ? P[0][1] : s === 6 ? P[5][0] : P[5][1];
+            side(m, "A", src); Object.assign(m, { isBye: true, state: "final", winner: "A", matchNum: null });
+          } else {
+            const pr = P[s - 1]; side(m, "A", pr[0]); side(m, "B", pr[1]); Object.assign(m, num(T.base + s));   // ②〜⑤
+          }
+          ms.push(m);
+        }
+        for (let s = 0; s < 4; s++) {
+          const m = blankM({ round: 2, slot: s, nextMatchKey: `R3-${s >> 1}`, nextSlot: s % 2 ? "B" : "A", court });
+          if (s === 0) { Object.assign(m, num(T.base + 1)); m.qA = P[0][0].label; m.qB = P[0][1].label; }          // ①
+          else if (s === 3) { Object.assign(m, num(T.base + 6)); m.qA = P[5][0].label; m.qB = P[5][1].label; }     // ⑥
+          else Object.assign(m, num(T.r2 + s));                                                                    // ⑲⑳ / ㉑㉒
+          ms.push(m);
+        }
+        for (let s = 0; s < 2; s++) ms.push(blankM(Object.assign({ round: 3, slot: s, nextMatchKey: "R4-0", nextSlot: s ? "B" : "A" }, num(T.sf + s + 1))));
+        ms.push(blankM(Object.assign({ round: 4, slot: 0 }, num(T.f + 1))));
+        // 1回戦敗者戦（①と②、③と④、⑤と⑥の負けどうし）
+        const first = { 1: "R2-0", 2: "R1-2", 3: "R1-3", 4: "R1-4", 5: "R1-5", 6: "R2-3" };
+        [[1, 2], [3, 4], [5, 6]].forEach(([a, b], i) => lms.push(blankM(Object.assign({ round: 1, slot: i, isLoserMatch: true,
+          lsrcA: first[a], lsrcB: first[b], qA: `${circled(T.base + a)}の負け`, qB: `${circled(T.base + b)}の負け` }, num(T.cons + i + 1)))));
+        events.push({ id: `d2-${sp.key}-${g}-${T.tier}`, sportName: sp.name + T.name, gender: g, format: "tournament", day: 2, tier: T.tier,
+          venue: `${sp.key}#2`, fixedSchedule: true, loserLabel: "1回戦敗者戦",
+          settings: { matchMinutes: cfg.d2Min, turnoverMinutes: cfg.d2Gap, courts: court, startTime: cfg.start, moveMinutes: cfg.move || 0 },
+          matches: ms, loserMatches: lms });
+      }
+    }
+    return events;
+  }
+  // 2日目の枠を、1日目の順位・1回戦の結果から埋める（リーグが全部終わったら自動で）
+  function deriveAll() {
+    if (!state?.events?.some(e => e.day === 2)) return [];
+    const warns = [];
+    const stCache = {};
+    const rankTeam = (src) => {
+      const k = src.ev + "|" + src.g;
+      if (!stCache[k]) { const d1 = state.events.find(e => e.id === src.ev); stCache[k] = d1 ? window.CMCore.standings(d1, src.g) : []; }
+      const st = stCache[k]; if (!st.length || !st[0].done) return null;
+      const r = st[src.r - 1]; if (r?.lot) warns.push(`リーグ${src.g}（${state.events.find(e => e.id === src.ev)?.sportName}）に同じ成績のクラスがあります。くじで順位を決めてください`);
+      return r ? r.team : null;
+    };
+    state.events.filter(e => e.day === 2).forEach(ev => {
+      const all = [...ev.matches, ...(ev.loserMatches || [])];
+      const setSide = (m, key, team) => {
+        if (m[key] === team) return;
+        if (m.state === "final" && !m.isBye) return;            // もう結果が入った試合は動かさない
+        m[key] = team;
+        if (m.isBye && m.nextMatchKey) {                        // 相手なしの枠は、そのまま次の試合へ
+          const nx = findMatchByKey(ev.matches, m.nextMatchKey);
+          const nk = m.nextSlot === "A" ? "teamA" : "teamB";
+          if (nx && nx.state !== "final") nx[nk] = team;
+        }
+      };
+      all.forEach(m => {
+        if (m.srcA) setSide(m, "teamA", rankTeam(m.srcA));
+        if (m.srcB) setSide(m, "teamB", rankTeam(m.srcB));
+        ["A", "B"].forEach(sd => {
+          const key = m["lsrc" + sd]; if (!key) return;
+          const src = findMatchByKey(ev.matches, key);
+          const loser = src && src.state === "final" && src.winner && !src.isBye ? (src.winner === "A" ? src.teamB : src.teamA) : null;
+          setSide(m, "team" + sd, loser);
+        });
+      });
+    });
+    return [...new Set(warns)];
   }
 
   // ── Setup form ───────────────────────────────────────────────
@@ -2194,14 +2310,21 @@
     openResultModal(key);
   }
   function quickIn(evId, key, w) { const ev = state.events.find(e => e.id === evId); if (!ev) return; currentEvent = ev; selectedMatchKey = key; quickLeague(key, w); }
+  // 2日制: いま見る日（今日の日付で自動。チップで変えられる）
+  function hubDay() {
+    const days = state.tournament.days; if (!days?.length) return null;
+    try { const v = Number(localStorage.getItem("cm_hub_day")); if (days.some(d => d.n === v)) return v; } catch {}
+    const today = new Date(); const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const past = days.filter(d => d.date <= ymd); return (past[past.length - 1] || days[0]).n;
+  }
   function allCourts() {
-    const g = new Map();
-    state.events.forEach(ev => [...ev.matches, ...(ev.loserMatches || [])].forEach(m => {
+    const g = new Map(), day = hubDay();
+    state.events.forEach(ev => { if (day && ev.day && ev.day !== day) return; [...ev.matches, ...(ev.loserMatches || [])].forEach(m => {
       if (m.isBye || !m.court) return;
-      const k = (ev.sportName || "") + "|" + m.court;
-      if (!g.has(k)) g.set(k, { key: k, sport: ev.sportName || "", court: m.court, list: [] });
+      const k = window.CMCore.venueKey(ev) + "|" + m.court;
+      if (!g.has(k)) g.set(k, { key: k, sport: (ev.sportName || "").replace(/(上位|下位)$/, ""), court: m.court, list: [] });
       g.get(k).list.push({ ev, m });
-    }));
+    }); });
     const ord = (a, b) => (a.m.scheduledStart || "").localeCompare(b.m.scheduledStart || "") || ((+a.m.matchNum || 0) - (+b.m.matchNum || 0));
     g.forEach(v => v.list.sort(ord));
     return [...g.values()];
@@ -2212,8 +2335,11 @@
     const courts = allCourts();
     let sel = getCourtSel(); if (sel && !courts.some(c => c.key === sel)) { sel = ""; setCourtSel(""); }
     const nm = (t) => escapeHtml(formatTeamName(t) || t || "未定");
-    const gl = (ev) => ev.gender === "F" ? "女子" : ev.gender === "M" ? "男子" : "混合";
-    const chips = `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
+    const nmS = (m, sd) => { const t = sd === "A" ? m.teamA : m.teamB; return t ? nm(t) : `<span class="tbdName">${escapeHtml((sd === "A" ? m.qA : m.qB) || "未定")}</span>`; };
+    const gl = (ev) => (ev.gender === "F" ? "女子" : ev.gender === "M" ? "男子" : "混合") + (ev.tier === "upper" ? "・上位" : ev.tier === "lower" ? "・下位" : "") + (ev.group ? "" : "");
+    const days = state.tournament.days, curDay = hubDay();
+    const dayChips = days?.length ? `<div class="chChips dayChips">` + days.map(d => `<button class="chChip day${d.n === curDay ? " on" : ""}" data-day="${d.n}">${d.n}日目<small>${escapeHtml(d.date.slice(5).replace("-", "/"))}</small></button>`).join("") + `</div>` : "";
+    const chips = dayChips + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
       + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`;
     let body = "";
     if (!sel) {
@@ -2222,7 +2348,7 @@
         const open = c.list.filter(o => o.m.state !== "final");
         const now = open.find(o => o.m.state === "playing") || open.find(o => o.m.state === "calling");
         const nx = open.find(o => o !== now);
-        const row = (o, kind) => !o ? "" : `<button class="chT ${kind}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(o.m)}"><span class="chTl">${kind === "playing" ? "🔴 試合中" : kind === "calling" ? "📢 招集中" : "次"} <small>${gl(o.ev)} 第${o.m.matchNum || "?"}試合 ${escapeHtml(fmtTime(o.m.scheduledStart) || "")}</small></span><b>${nm(o.m.teamA)} <i>vs</i> ${nm(o.m.teamB)}</b></button>`;
+        const row = (o, kind) => !o ? "" : `<button class="chT ${kind}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(o.m)}"><span class="chTl">${kind === "playing" ? "🔴 試合中" : kind === "calling" ? "📢 招集中" : "次"} <small>${gl(o.ev)} 第${o.m.matchNum || "?"}試合 ${escapeHtml(fmtTime(o.m.scheduledStart) || "")}</small></span><b>${nmS(o.m, "A")} <i>vs</i> ${nmS(o.m, "B")}</b></button>`;
         return `<div class="chTile"><div class="chTh"><b>${escapeHtml(c.court)}</b><small>${escapeHtml(c.sport)}・残り${open.length}試合</small></div>${now ? row(now, now.m.state) : `<div class="chIdle">${open.length ? "空き" : "✅ 終了"}</div>`}${row(nx, "next")}</div>`;
       }).join("") + `</div>`;
     } else {
@@ -2235,9 +2361,9 @@
         const st = m.state === "playing" ? `<span class="chSt playing">試合中</span>` : m.state === "calling" ? `<span class="chSt calling">招集中</span>` : i === 0 ? `<span class="chSt next">次</span>` : "";
         const refs = refsOfAdmin(m, o.ev);
         return `<div class="chQ ${m.state}${i === 0 ? " first" : ""}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">
-          <div class="chQm">${st}<b>${gl(o.ev)} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 審判 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
+          <div class="chQm">${st}<b>${gl(o.ev)}${m.group ? ` リーグ${m.group}` : ""}${m.isLoserMatch ? " 敗者戦" : ""} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 審判 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
           ${ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
-            : `<div class="chWait">${nm(m.teamA)} vs ${nm(m.teamB)}（相手が決まるのを待っています）</div>`}
+            : `<div class="chWait">${nmS(m, "A")} vs ${nmS(m, "B")}（相手が決まるのを待っています）</div>`}
         </div>`;
       }).join("");
       if (open.length > 8) body += `<div class="small chMoreNote">ほか ${open.length - 8} 試合</div>`;
@@ -2247,7 +2373,8 @@
       }).join("") + `</details>`;
     }
     hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? "担当コート" : "いまのコート"}</b></div>` + chips + body;
-    hub.querySelectorAll(".chChip").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
+    hub.querySelectorAll(".chChip:not(.day)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
+    hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderCourtHub(); });
     hub.querySelectorAll(".chT, .chDoneRow").forEach(b => b.onclick = () => openMatchIn(b.dataset.ev, b.dataset.key));
     hub.querySelectorAll(".chQ button").forEach(b => b.onclick = () => {
       const q = b.closest(".chQ"), w = b.dataset.w;
@@ -2255,7 +2382,74 @@
     });
   }
 
+  // ── 2日制の入力カード ──
+  const KY_COLS = [].concat(...KY_SPORTS.map(sp => [["M", "男子"], ["F", "女子"]].map(([g, gl]) => ({ k: `${sp.key}-${g}`, label: `${sp.name}<br>${gl}` }))));
+  function kyClasses() { return state.tournament.classes || []; }
+  function renderKyGrid(nums) {
+    const t = el("kyGrid"); if (!t) return;
+    const cls = kyClasses();
+    t.innerHTML = `<thead><tr><th>クラス</th>${KY_COLS.map(c => `<th>${c.label}</th>`).join("")}</tr></thead><tbody>`
+      + cls.map(c => `<tr><th>${escapeHtml(c)}</th>${KY_COLS.map(col => `<td><input type="number" min="1" max="24" inputmode="numeric" data-k="${col.k}" data-c="${escapeHtml(c)}" value="${nums?.[col.k]?.[c] ?? ""}" /></td>`).join("")}</tr>`).join("") + `</tbody>`;
+    t.querySelectorAll("input").forEach(i => i.addEventListener("input", kyValidate));
+    kyValidate();
+  }
+  function kyRead() {
+    const nums = {}; KY_COLS.forEach(c => nums[c.k] = {});
+    el("kyGrid")?.querySelectorAll("input").forEach(i => { if (i.value) nums[i.dataset.k][i.dataset.c] = Number(i.value); });
+    return nums;
+  }
+  function kyValidate() {
+    const nums = kyRead(), n = kyClasses().length, probs = [];
+    if (n !== 24) probs.push(`クラスが${n}件です（24クラスが必要）`);
+    el("kyGrid")?.querySelectorAll("input").forEach(i => i.classList.remove("bad"));
+    KY_COLS.forEach(c => {
+      const seen = {};
+      Object.entries(nums[c.k]).forEach(([cls, v]) => { (seen[v] = seen[v] || []).push(cls); });
+      const dup = Object.values(seen).filter(a => a.length > 1);
+      const missing = Object.keys(nums[c.k]).length;
+      dup.forEach(a => a.forEach(cls => el("kyGrid").querySelector(`input[data-k="${c.k}"][data-c="${CSS.escape(cls)}"]`)?.classList.add("bad")));
+      if (dup.length) probs.push(`${c.label.replace("<br>", "")}: 番号が重なっています`);
+      else if (missing < 24) probs.push(`${c.label.replace("<br>", "")}: あと${24 - missing}クラス`);
+      if (Object.values(nums[c.k]).some(v => v < 1 || v > 24)) probs.push(`${c.label.replace("<br>", "")}: 番号は1〜24`);
+    });
+    const ck = el("kyCheck"); if (ck) { ck.textContent = probs.length ? "⚠ " + probs.slice(0, 3).join(" ／ ") + (probs.length > 3 ? " …" : "") : "✅ 入力OK"; ck.classList.toggle("ok", !probs.length); }
+    if (el("kyBuild")) el("kyBuild").disabled = probs.length > 0;
+    return probs;
+  }
+  function initKyCard() {
+    if (!el("kyCard") || el("kyCard").dataset.ready) return;
+    el("kyCard").dataset.ready = "1";
+    const y = new Date().getFullYear();
+    el("kyD1").value = state.tournament.days?.[0]?.date || `${y}-12-21`;
+    el("kyD2").value = state.tournament.days?.[1]?.date || `${y}-12-22`;
+    renderKyGrid(state.tournament.kyNums || null);
+    el("kySample").onclick = () => renderKyGrid(KY_SAMPLE);
+    el("kyLottery").onclick = () => {
+      if (!confirm("各種目の番号を抽選で入れ直します。よろしいですか？")) return;
+      const nums = {}; KY_COLS.forEach(c => { const p = shuffle(Array.from({ length: 24 }, (_, i) => i + 1)); nums[c.k] = {}; kyClasses().forEach((cls, i) => nums[c.k][cls] = p[i]); });
+      renderKyGrid(nums);
+    };
+    el("kyBuild").onclick = () => {
+      if (kyValidate().length) return;
+      if (state.events.length && !confirm("いまの種目・結果をすべて消して、2日制で作り直します。よろしいですか？")) return;
+      const cfg = { d1: el("kyD1").value, d2: el("kyD2").value, start: el("kyStart").value || "09:10",
+        d1Min: Number(el("kyD1Min").value) || 4, d1Gap: Number(el("kyD1Gap").value) || 0,
+        d2Min: Number(el("kyD2Min").value) || 5, d2Gap: Number(el("kyD2Gap").value) || 0, nums: kyRead() };
+      if (!cfg.d1 || !cfg.d2) return toast("日付を入れてください", "warn");
+      pushUndoState?.();
+      state.events = buildTwoDay(cfg);
+      state.tournament.mode = "twoday";
+      state.tournament.kyNums = cfg.nums;
+      state.tournament.days = [{ n: 1, date: cfg.d1 }, { n: 2, date: cfg.d2 }];
+      state.tournament.date = cfg.d1;
+      state.tournament.structTs = Date.now();
+      saveState(); renderEvents();
+      toast(`1日目 ${state.events.filter(e => e.day === 1).length}種目（各36試合）・2日目 ${state.events.filter(e => e.day === 2).length}トーナメントを作りました`, "success", 4000);
+    };
+  }
+
   function renderEvents() {
+    initKyCard();
     renderCourtHub();
     const area = el("eventsArea");
     const hint = el("eventsHint");
@@ -3609,8 +3803,9 @@
     const ord = (a, b) => (a.scheduledStart || "").localeCompare(b.scheduledStart || "") || (a.court || "").localeCompare(b.court || "");
     const todo = event.matches.filter(m => !m.isBye && m.teamA && m.teamB && m.state !== "final").sort(ord);
     const done = event.matches.filter(m => !m.isBye && m.state === "final").sort(ord).reverse();
-    const stand = leagueStandingsAdmin(event);
-    const total = Math.max(0, stand.length - 1);
+    const groups = window.CMCore.groupsOf(event);
+    const stand = groups.length ? [].concat(...groups.map(g => window.CMCore.standings(event, g))) : window.CMCore.standings(event);
+    const total = groups.length ? 3 : Math.max(0, stand.length - 1);
 
     // 1) 結果入力（これからの試合）
     let h = `<div class="lgSec"><b>✍️ 結果入力</b><small>勝ったクラスをタップで確定（点数は「点数」から）</small><span class="lgCount">残り ${todo.length} 試合</span></div>`;
@@ -3628,36 +3823,39 @@
     }).join("") + `</div>`;
     if (todo.length > 8) h += `<div class="small lgMoreNote">ほか ${todo.length - 8} 試合（下の星取表からも入力できます）</div>`;
 
-    // 2) 順位表
+    // 2) 順位表・星取表（リーグが複数ならリーグごと）
     const scored = event.matches.some(m => m.state === "final" && has(m.scoreA) && has(m.scoreB));
-    h += `<div class="lgSec"><b>🏆 順位</b><small>勝ち3点・引き分け1点・負け0点</small></div>
-      <table class="lgStandA"><thead><tr><th>順位</th><th class="l">クラス</th><th>勝点</th><th>勝</th><th>分</th><th>負</th>${scored ? "<th>得失</th><th>得</th><th>失</th>" : ""}<th>残り</th></tr></thead><tbody>`
-      + stand.map(r => `<tr class="r${r.rank}"><td class="rk">${r.rank}</td><td class="l nm">${nm(r.team)}</td><td class="pt">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>`
-        + (scored ? `<td>${r.gd > 0 ? "+" + r.gd : r.gd}</td><td>${r.gf}</td><td>${r.ga}</td>` : "") + `<td>${Math.max(0, total - r.played)}</td></tr>`).join("")
-      + `</tbody></table>`;
-
-    // 3) 星取表
-    const names = stand.map(r => r.team);
-    const find = (a, b) => event.matches.find(m => (m.teamA === a && m.teamB === b) || (m.teamA === b && m.teamB === a));
-    h += `<div class="lgSec"><b>📋 星取表</b><small>マスをタップで結果入力・修正</small></div><div class="lgCrossWrapA"><table class="lgCrossA"><thead><tr><th></th>`
-      + names.map(n => `<th>${nm(n)}</th>`).join("") + `</tr></thead><tbody>`;
-    names.forEach(a => {
-      h += `<tr><th>${nm(a)}</th>`;
-      names.forEach(b => {
-        if (a === b) { h += `<td class="self"></td>`; return; }
-        const m = find(a, b); if (!m) { h += `<td>-</td>`; return; }
-        const home = m.teamA === a, my = home ? m.scoreA : m.scoreB, op = home ? m.scoreB : m.scoreA, sc = has(my) && has(op);
-        let cls = "", txt;
-        if (m.state === "final") {
-          const r = m.draw || (!m.winner && sc && Number(my) === Number(op)) ? "d" : m.winner ? ((m.winner === "A") === home ? "w" : "l") : sc ? (Number(my) > Number(op) ? "w" : "l") : "d";
-          cls = r; txt = sc ? `${my}-${op}` : r === "w" ? "○" : r === "l" ? "×" : "△";
-        } else if (m.state === "playing" || m.state === "calling") { cls = "live"; txt = m.state === "playing" ? "試合中" : "招集"; }
-        else txt = `<small>第${m.matchNum || "?"}</small>`;
-        h += `<td class="league-cell ${cls}" data-key="${matchKey(m)}">${txt}</td>`;
+    const standTable = (rows) => `<table class="lgStandA"><thead><tr><th>順位</th><th class="l">クラス</th><th>勝点</th><th>勝</th><th>分</th><th>負</th>${scored ? "<th>得失</th><th>得</th>" : ""}<th>残り</th></tr></thead><tbody>`
+      + rows.map(r => `<tr class="r${r.rank}${r.lot ? " lot" : ""}"><td class="rk">${r.rank}${r.lot ? "<small>くじ</small>" : ""}</td><td class="l nm">${nm(r.team)}</td><td class="pt">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>`
+        + (scored ? `<td>${r.gd > 0 ? "+" + r.gd : r.gd}</td><td>${r.gf}</td>` : "") + `<td>${Math.max(0, total - r.played)}</td></tr>`).join("") + `</tbody></table>`;
+    const crossTable = (names) => {
+      const find = (a, b) => event.matches.find(m => (m.teamA === a && m.teamB === b) || (m.teamA === b && m.teamB === a));
+      let x = `<div class="lgCrossWrapA"><table class="lgCrossA"><thead><tr><th></th>` + names.map(n => `<th>${nm(n)}</th>`).join("") + `</tr></thead><tbody>`;
+      names.forEach(a => {
+        x += `<tr><th>${nm(a)}</th>`;
+        names.forEach(b => {
+          if (a === b) { x += `<td class="self"></td>`; return; }
+          const m = find(a, b); if (!m) { x += `<td>-</td>`; return; }
+          const home = m.teamA === a, my = home ? m.scoreA : m.scoreB, op = home ? m.scoreB : m.scoreA, sc = has(my) && has(op);
+          let cls = "", txt;
+          if (m.state === "final") {
+            const r = m.draw || (!m.winner && sc && Number(my) === Number(op)) ? "d" : m.winner ? ((m.winner === "A") === home ? "w" : "l") : sc ? (Number(my) > Number(op) ? "w" : "l") : "d";
+            cls = r; txt = sc ? `${my}-${op}` : r === "w" ? "○" : r === "l" ? "×" : "△";
+          } else if (m.state === "playing" || m.state === "calling") { cls = "live"; txt = m.state === "playing" ? "試合中" : "招集"; }
+          else txt = `<small>第${m.matchNum || "?"}</small>`;
+          x += `<td class="league-cell ${cls}" data-key="${matchKey(m)}">${txt}</td>`;
+        });
+        x += `</tr>`;
       });
-      h += `</tr>`;
-    });
-    h += `</tbody></table></div>`;
+      return x + `</tbody></table></div>`;
+    };
+    h += `<div class="lgSec"><b>🏆 順位</b><small>勝ち3点・引き分け1点・負け0点。同じ勝点は 直接対決 → 得失点差 → 総得点 → くじ</small></div>`;
+    if (groups.length) {
+      h += `<div class="lgGroups">` + groups.map(g => { const st = window.CMCore.standings(event, g);
+        return `<div class="lgGroup"><div class="lgGh">リーグ${g}${st[0]?.done ? " <span>✅ 終了</span>" : ""}${st.some(r => r.lot) && st[0]?.done ? ` <button class="ghost small lgLot" data-g="${g}">くじの結果を入れる</button>` : ""}</div>${standTable(st)}${crossTable(st.map(r => r.team))}</div>`; }).join("") + `</div>`;
+    } else {
+      h += standTable(stand) + `<div class="lgSec"><b>📋 星取表</b><small>マスをタップで結果入力・修正</small></div>` + crossTable(stand.map(r => r.team));
+    }
     if (done.length) h += `<div class="small lgMoreNote">終わった試合の修正は、星取表のマスか右の一覧（すべて）から</div>`;
     box.innerHTML = h;
 
@@ -3667,6 +3865,17 @@
       if (w === "S") openResultModal(key); else quickLeague(key, w);
     });
     box.querySelectorAll(".league-cell").forEach(c => c.onclick = () => { const k = c.dataset.key; selectedMatchKey = k; openResultModal(k); });
+    // 同じ成績のとき: くじで決めた順位を入れる
+    box.querySelectorAll(".lgLot").forEach(b => b.onclick = () => {
+      const g = b.dataset.g, st = window.CMCore.standings(event, g);
+      const tied = st.filter(r => r.lot).map(r => r.team);
+      const ans = prompt(`くじで決めた順に、クラス名を「、」で区切って入れてください\n同じ成績: ${tied.join("、")}`, tied.join("、"));
+      if (!ans) return;
+      const order = ans.split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
+      if (order.length !== tied.length || order.some(t => !tied.includes(t))) return toast("クラス名が合っていません", "warn", 3000);
+      pushUndoState(); event.lots = event.lots || {}; event.lots[g] = order; saveState(); renderEventDetail(event.id);
+      toast("くじの順位を入れました", "success", 2000);
+    });
     return box;
   }
 
@@ -4045,7 +4254,7 @@
     if (Array.isArray(m.referees) && m.referees.length) return m.referees;
     if (!ev?.refAuto || !m.court) return [];
     const seq = [];
-    state.events.forEach(e => { if (e.sportName !== ev.sportName) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (!x.isBye && x.court === m.court) seq.push(x); }); });
+    state.events.forEach(e => { if (window.CMCore.venueKey(e) !== window.CMCore.venueKey(ev)) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (!x.isBye && x.court === m.court) seq.push(x); }); });
     seq.sort((a, b) => (a.scheduledStart || "").localeCompare(b.scheduledStart || "") || ((+a.matchNum || 0) - (+b.matchNum || 0)));
     const prev = seq[seq.indexOf(m) - 1];
     if (!prev) return [];
@@ -4122,7 +4331,7 @@
     if (!done.court) return null;
     const sport = currentEvent.sportName || "";
     const line = [];
-    state.events.forEach(e => { if ((e.sportName || "") !== sport) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (x !== done && x.court === done.court && !x.isBye && x.state !== "final") line.push({ e, x }); }); });
+    state.events.forEach(e => { if (window.CMCore.venueKey(e) !== window.CMCore.venueKey(currentEvent)) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (x !== done && x.court === done.court && !x.isBye && x.state !== "final") line.push({ e, x }); }); });
     if (line.some(o => o.x.state === "calling" || o.x.state === "playing")) return null;
     line.sort((a, b) => (a.x.scheduledStart || "").localeCompare(b.x.scheduledStart || "") || ((+a.x.matchNum || 0) - (+b.x.matchNum || 0)));
     const nx = line.find(o => o.x.teamA && o.x.teamB);
@@ -4136,7 +4345,7 @@
   function findNextOnCourt(cur, ev) {
     if (!cur?.court) return null;
     const list = [];
-    state.events.forEach(e => { if (e.sportName !== ev.sportName) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (x !== cur && !x.isBye && x.court === cur.court && x.state !== "final" && x.teamA && x.teamB) list.push({ e, x }); }); });
+    state.events.forEach(e => { if (window.CMCore.venueKey(e) !== window.CMCore.venueKey(ev)) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (x !== cur && !x.isBye && x.court === cur.court && x.state !== "final" && x.teamA && x.teamB) list.push({ e, x }); }); });
     list.sort((a, b) => (a.x.scheduledStart || "").localeCompare(b.x.scheduledStart || "") || ((+a.x.matchNum || 0) - (+b.x.matchNum || 0)));
     return list[0] || null;
   }

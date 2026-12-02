@@ -171,6 +171,30 @@
           <button id="btnReschedule" class="ghost">🕒 時間だけ作り直す</button>
           <span class="small">「生成」は抽選からやり直し（組み合わせ・結果が変わる）／「時間だけ」は組み合わせと結果をそのままに、時刻とコートを競技設定どおりに直します</span>
         </div>
+      <details id="kyCard" class="kyCard">
+        <summary>🏫 2日制で作る（1日目 4クラス×6リーグ → 2日目 上位・下位トーナメント）</summary>
+        <div class="kyBody">
+          <div class="kyRow">
+            <label>1日目 <input id="kyD1" type="date" /></label>
+            <label>2日目 <input id="kyD2" type="date" /></label>
+            <label>開始 <input id="kyStart" type="time" value="09:10" /></label>
+          </div>
+          <div class="kyRow">
+            <label>1日目 1試合 <input id="kyD1Min" type="number" min="1" value="4" />分</label>
+            <label>試合間 <input id="kyD1Gap" type="number" min="0" value="1" />分</label>
+            <label>2日目 1試合 <input id="kyD2Min" type="number" min="1" value="5" />分</label>
+            <label>試合間 <input id="kyD2Gap" type="number" min="0" value="2" />分</label>
+          </div>
+          <div class="small kyNote">会場: バスケ＝体育館、バレー＝テニスコート、サッカー＝グラウンド（男子はA、女子はB）。各クラスの<b>番号（1〜24）</b>を入れてください。1〜4がリーグA、5〜8がリーグB … 21〜24がリーグF です（Excelの「入力用」シートと同じ）。</div>
+          <div class="kyTools">
+            <button id="kySample" class="ghost small" type="button">Excelの番号を入れる（見本）</button>
+            <button id="kyLottery" class="ghost small" type="button">🎲 抽選で番号を決める</button>
+            <span id="kyCheck" class="kyCheck"></span>
+          </div>
+          <div class="kyGridWrap"><table class="kyGrid" id="kyGrid"></table></div>
+          <button id="kyBuild" class="primary" type="button">✅ この番号で1日目・2日目を作る</button>
+        </div>
+      </details>
       <div id="courtHub" class="courtHub"></div>
       <!-- イベント一覧（旧homeView） -->
       <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:8px;">
@@ -765,6 +789,7 @@
     </div>
   </div>
 
+  <script src="classmatch-core.js"></script>
   <script src="firebase-sync.js"></script>
   <script src="bracket-render.js"></script>
   <script src="admin.js"></script>
