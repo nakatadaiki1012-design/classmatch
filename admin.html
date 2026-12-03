@@ -251,6 +251,9 @@
             <div class="roleCard input">
               <div class="rcHead"><span class="rcIcon">✍️</span><b>体育委員（入力係）</b><small>パスコードで入力</small></div>
               <div class="rcCan">体育委員は<b>上の「見るだけ」リンク</b>を開き、<b>「✍️ 結果を入力する」→ パスコード</b>で入力係になります。結果の入力と招集だけができ、組み合わせ・時間・設定は変えられません。</div>
+              <div class="vpLead"><b>会場ごとのパスコード</b>（おすすめ）: その会場の体育委員は、<b>その会場の試合だけ</b>入力できます。</div>
+              <div id="lsVenuePass" class="vpList"></div>
+              <div class="vpLead small">全部の会場を入力できるパスコード（生徒会・本部用）</div>
               <div class="passRow">
                 <input id="lsPass" type="text" inputmode="text" autocomplete="off" maxlength="20" placeholder="パスコード（6文字以上）" aria-label="入力パスコード" />
                 <button id="lsPassSet" class="primary">設定</button>
@@ -273,6 +276,11 @@
           <details class="lsMore" id="lsClassBox">
             <summary>👤 クラス別リンク（開くと自分のクラスの予定が最初に出る）</summary>
             <div id="lsClassLinks" class="lsClassLinks"></div>
+          </details>
+          <details class="lsMore" id="lsRoomBox" open>
+            <summary>🏫 教室の画面用リンク（電子黒板・テレビに出しっぱなし）</summary>
+            <div class="small">クラスの帯が上に固定され、<b>いまのコート → そのクラスの種目 → ほかの種目 → 総合</b>が12秒ごとに自動で流れます。画面に触っても操作できないので、生徒が勝手に変えられません（やめるときはタブを閉じます）。どのページもスクロールなしで1画面に収まります。</div>
+            <div id="lsRoomLinks" class="lsClassLinks"></div>
           </details>
           <div class="lsRow">
             <button id="lsToggle" class="ghost"></button>

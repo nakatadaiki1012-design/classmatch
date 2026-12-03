@@ -469,7 +469,34 @@ body.hasAlert main{padding-bottom:90px;}
   header h1{font-size:14px;}
   .card{padding:12px;}
 }
-  </style>
+  
+/* ── 教室モード（?mode=room&class=…）── */
+body.room{overflow:hidden;height:100vh;}
+body.room header, body.room #eventTabs, body.room #rotBar, body.room #myDay, body.room #myAlert, body.room .signGear, body.room .ctlRow, body.room #settingsPanel, body.room .classPick, body.room .lgCross, body.room .autoNote, body.room .scrollHint{display:none !important;}
+body.room main{padding:0;max-width:none;}
+body.room #panes{position:fixed;left:12px;right:12px;bottom:0;overflow:hidden;display:flex;gap:16px;align-items:flex-start;}
+body.room #bracketCard, body.room #bracketCard2{transform-origin:top left;width:max-content;min-width:min(100%,900px);max-width:none;margin:0;flex:none;box-shadow:none;}
+body.room .bracketWrap{overflow:visible !important;max-height:none !important;}
+body.room .courtTiles{grid-template-columns:repeat(auto-fill,minmax(440px,1fr));}
+body.room .ctTeams{font-size:40px;white-space:nowrap;}
+body.room .ctTile.mine{outline:6px solid #f59e0b;}
+body.room .lgGroupsV{grid-template-columns:repeat(3,minmax(360px,1fr));}
+body.room .lgGroupV.mineG{outline:6px solid #f59e0b;border-radius:12px;}
+body.room tr.mine td{background:#fde68a !important;font-weight:800;}
+#roomShield{position:fixed;inset:0;z-index:9999;background:transparent;cursor:none;}
+.roomBand{position:fixed;left:0;right:0;top:0;z-index:9000;display:flex;align-items:center;gap:18px;padding:10px 18px;background:#0f172a;color:#fff;border-bottom:6px solid #f59e0b;}
+.roomBand.noTeam{border-bottom-color:#64748b;}
+.rbTeam{font-size:clamp(28px,4.2vw,64px);font-weight:900;background:#f59e0b;color:#111;border-radius:12px;padding:4px 18px;white-space:nowrap;}
+.rbBody{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-width:0;}
+.rbEv{font-size:clamp(16px,1.6vw,26px);opacity:.85;}
+.rbMain{font-size:clamp(22px,2.8vw,46px);font-weight:900;}
+.rbMain.k-call{color:#fca5a5;animation:rbBlink 1s steps(2) infinite;} .rbMain.k-play{color:#fda4af;}
+@keyframes rbBlink{50%{opacity:.35}}
+.rbSub{font-size:clamp(16px,1.7vw,28px);} .rbGo{font-size:clamp(16px,1.7vw,28px);color:#fde68a;} .rbMore{font-size:16px;opacity:.7;}
+.rbMsg{font-size:clamp(18px,2vw,32px);}
+.rbSide{text-align:right;} .rbClock{font-size:clamp(22px,2.4vw,40px);font-weight:800;font-variant-numeric:tabular-nums;}
+.rbPages{display:flex;gap:5px;justify-content:flex-end;margin-top:4px;} .rbPages i{width:10px;height:10px;border-radius:50%;background:#475569;} .rbPages i.me{background:#a16207;} .rbPages i.on{background:#fff;transform:scale(1.3);}
+</style>
 </head>
 <body>
   <header>
@@ -555,7 +582,7 @@ body.hasAlert main{padding-bottom:90px;}
   <div id="classPick" class="classPick hidden" role="dialog" aria-modal="true" aria-labelledby="cpTtl">
     <div class="cpCard">
       <h2 id="cpTtl">あなたのクラスは？</h2>
-      <p>選ぶと、自分の試合・審判の時刻と場所がいちばん上に出ます（あとで変えられます）</p>
+      <p>選ぶと、自分の試合・得点係の時刻と場所がいちばん上に出ます（あとで変えられます）</p>
       <div id="cpGrades" class="cpGrades"></div>
       <div id="cpClasses" class="cpClasses"></div>
       <button id="cpSkip" type="button" class="cpSkip">選ばずに見る</button>
@@ -758,12 +785,19 @@ body.hasAlert main{padding-bottom:90px;}
   el("cpSkip").onclick = () => { prefs.teamSkip = true; savePrefs(); el("classPick").classList.add("hidden"); };
   let classPickShown = false;
   function maybeAskClass() {
+    if (isRoom) return;
     if (classPickShown || prefs.team || prefs.teamSkip || isSignage() || !state) return;
     classPickShown = true; openClassPick();
   }
 
   function renderAll() {
     if (!state) { showError(); return; }
+    // ?class=2-3 のような短い書き方を、登録されているクラス名（2年3組 など）に合わせる
+    if (prefs.team && !allClasses().includes(prefs.team)) {
+      const mm = /^(\d+)\D+(\d+)$/.exec(prefs.team);
+      const hit = mm && allClasses().find(c => { const x = /^(\d+)\D+(\d+)/.exec(c); return x && x[1] === mm[1] && x[2] === mm[2]; });
+      if (hit) prefs.team = hit;
+    }
     // 雨天の切り替え: その日の天気で使わない種目（晴れ用／雨天用）は表示しない
     if (state.events && window.CMCore?.isActive) state = Object.assign({}, state, { events: state.events.filter(ev => window.CMCore.isActive(ev, state)) });
     el("loadingMsg").classList.add("hidden");
@@ -962,7 +996,10 @@ body.hasAlert main{padding-bottom:90px;}
 
   // ── 掲示モード（テレビ・電子黒板）: 掲示用リンク、または横幅1600px以上で自動 ──
   const fromSignLink = (() => { try { const q = new URLSearchParams(location.search); return q.has("cols") || q.has("rotate") || q.get("mode") === "sign"; } catch { return false; } })();
+  // 教室モード（?mode=room&class=2-3）: 触っても操作できない・自動で次の画面へ・スクロールなしで全体が見える
+  const isRoom = (() => { try { return new URLSearchParams(location.search).get("mode") === "room"; } catch { return false; } })();
   function isSignage() {
+    if (isRoom) return true;
     if (prefs.signage === "on") return true;
     if (prefs.signage === "off") return false;
     return fromSignLink || window.innerWidth >= 1600;
@@ -1012,17 +1049,18 @@ body.hasAlert main{padding-bottom:90px;}
       const nx = open.find(o => o !== now && o.m.teamA && o.m.teamB) || open.find(o => o !== now);
       const info = new Map();
       const nm = (o, side) => { if (!info.has(o.ev)) info.set(o.ev, analyze(o.ev)); const t = side === "A" ? o.m.teamA : o.m.teamB; return myName(info.get(o.ev).nameOf(o.m, side), t); };
-      const ref = (o) => { const r = refsOf(o.m, o.ev); return r.length ? `<div class="ctRef">🟨 審判 ${r.map(x => myName(x, x)).join("・")}</div>` : ""; };
+      const ref = (o) => { const r = refsOf(o.m, o.ev); return r.length ? `<div class="ctRef">🟨 得点係 ${r.map(x => myName(x, x)).join("・")}</div>` : ""; };
       const line = (o, kind) => !o ? "" : `<div class="ctRow ${kind}"><div class="ctLbl">${kind === "playing" ? "🔴 試合中" : kind === "calling" ? "📢 招集中" : "次"}`
         + `<span>${escapeHtml(evLabel(o.ev))} 第${o.m.matchNum || "?"}試合${kind === "next" ? ` ・ ${timeHtml(o.m, o.ev)}` : ""}</span></div>`
         + `<div class="ctTeams">${nm(o, "A")} <i>vs</i> ${nm(o, "B")}</div>${ref(o)}</div>`;
-      return `<div class="ctTile"><div class="ctHead"><b>${escapeHtml(g.court)}</b><small>${escapeHtml(g.sport)}</small></div>`
+      const mineT = prefs.team && open.slice(0, 3).some(o => o.m.teamA === prefs.team || o.m.teamB === prefs.team || refsOf(o.m, o.ev).includes(prefs.team));
+      return `<div class="ctTile${mineT ? " mine" : ""}"><div class="ctHead"><b>${escapeHtml(g.court)}</b><small>${escapeHtml(g.sport)}</small></div>`
         + (now ? line(now, now.m.state) : `<div class="ctIdle">${open.length ? "空き（準備中）" : "✅ すべて終了"}</div>`) + line(nx, "next") + `</div>`;
     };
     const b = el("bracket");
     b.innerHTML = groups.size ? `<div class="courtTiles">${[...groups.values()].map(tile).join("")}</div>` : "<div class='emptyNote'>コートの情報がありません</div>";
   }
-  function renderCurrentEvent() {
+  let renderCurrentEvent = function () {
     syncCtl();
     applyLayout();
     if (currentEventId === "__courts") { renderCourts(); return; }
@@ -1066,7 +1104,7 @@ body.hasAlert main{padding-bottom:90px;}
 
     if (ev.format === "league") {
       bracket.appendChild(buildLeagueHTML(ev, info));
-      bracket.appendChild(buildMatchList(ev, info));
+      if (!isRoom) bracket.appendChild(buildMatchList(ev, info));
       return;
     }
 
@@ -1173,6 +1211,8 @@ body.hasAlert main{padding-bottom:90px;}
     if (Array.isArray(m.referees) && m.referees.length) return m.referees.filter(Boolean);
     if (!ev.refAuto || !m.court) return [];
     const seq = courtSeq(m, ev), i = seq.findIndex(o => o.x === m);
+    // 要項の流れ: 得点係 = 同じコートで次に試合をするクラス
+    if (ev.refAuto === "next") { const nx = i >= 0 && seq[i + 1] ? seq[i + 1].x : null; return nx ? [nx.teamA || nx.qA || "次の試合のクラス", nx.teamB || nx.qB || "次の試合のクラス"].filter((v, k, arr) => arr.indexOf(v) === k) : []; }
     const prev = i > 0 ? seq[i - 1].x : null;
     if (!prev) return [];
     if (prev.state === "final") {
@@ -1224,9 +1264,9 @@ body.hasAlert main{padding-bottom:90px;}
         const where = [m.court ? m.court + "コート" : "", m.matchNum ? `第${m.matchNum}試合` : ""].filter(Boolean).join(" ");
         const hasOpp = it.opp && !/未定|勝者|敗者/.test(it.opp);
         const R0 = it.ref ? "🟨 " : "";
-        main = it.kind === "call" ? `📢 ${R0}招集中！${escapeHtml(where)}へ` : it.kind === "play" ? `🔴 ${it.ref ? "審判中" : "試合中"} ${escapeHtml(where)}`
-          : it.ahead === 0 ? `⏭ ${it.ref ? "次の試合の審判です！" : "次の試合です！"}` : `${R0}あと <b>${it.ahead}</b> 試合${it.ref ? "で審判" : "で出番"}`;
-        const vs = it.ref ? ` ${nw(m.teamA || "未定")} vs ${nw(m.teamB || "未定")} の審判` : (it.opp ? ` vs ${hasOpp ? nw(it.opp) : escapeHtml(it.opp)}` : "");
+        main = it.kind === "call" ? `📢 ${R0}招集中！${escapeHtml(where)}へ` : it.kind === "play" ? `🔴 ${it.ref ? "得点係中" : "試合中"} ${escapeHtml(where)}`
+          : it.ahead === 0 ? `⏭ ${it.ref ? "次の試合の得点係です！" : "次の試合です！"}` : `${R0}あと <b>${it.ahead}</b> 試合${it.ref ? "で審判" : "で出番"}`;
+        const vs = it.ref ? ` ${nw(m.teamA || "未定")} vs ${nw(m.teamB || "未定")} の得点係` : (it.opp ? ` vs ${hasOpp ? nw(it.opp) : escapeHtml(it.opp)}` : "");
         sub = (it.kind === "next" ? nw(where) + " " : "") + `${timeHtml(m, it.ev)}` + vs
           + (it.rank ? ` ・ <b class="mdRank nw">いま${escapeHtml(it.rank)}</b>` : "");
         // 移動の目安（競技ごとに先生が「移動(分)」を入れたとき）
@@ -1284,10 +1324,10 @@ body.hasAlert main{padding-bottom:90px;}
     if (!show) { bar.classList.add("hidden"); return; }
     const it = hot[0];
     const where = `${it.m.court ? it.m.court + "コート" : ""}${it.m.matchNum ? " 第" + it.m.matchNum + "試合" : ""}`;
-    const what = it.ref ? "の審判" : "";
+    const what = it.ref ? "の得点係" : "";
     const msg = it.kind === "call" ? `📢 <b>${escapeHtml(prefs.team)}</b> ${escapeHtml(where)}${what}へ！`
-      : it.kind === "play" ? `🔴 <b>${escapeHtml(prefs.team)}</b> ${escapeHtml(where)}${it.ref ? "で審判中" : "で試合中"}`
-      : `⏭ <b>${escapeHtml(prefs.team)}</b> ${it.ref ? "次の試合の審判" : "次の試合"}：${escapeHtml(where)}（${timeHtml(it.m, it.ev)}）`;
+      : it.kind === "play" ? `🔴 <b>${escapeHtml(prefs.team)}</b> ${escapeHtml(where)}${it.ref ? "で得点係中" : "で試合中"}`
+      : `⏭ <b>${escapeHtml(prefs.team)}</b> ${it.ref ? "次の試合の得点係" : "次の試合"}：${escapeHtml(where)}（${timeHtml(it.m, it.ev)}）`;
     bar.className = "myAlert k-" + it.kind;
     bar.innerHTML = `<span class="maEv">${escapeHtml(evLabel(it.ev))}</span><span class="maMsg">${msg}</span>${hot.length > 1 ? `<span class="maMore">ほか${hot.length - 1}件</span>` : ""}<button type="button" class="maX" aria-label="閉じる">×</button>`;
     bar.querySelector(".maX").onclick = (e) => { e.stopPropagation(); alertClosedSig = sig; bar.classList.add("hidden"); document.body.classList.remove("hasAlert"); };
@@ -1321,7 +1361,7 @@ body.hasAlert main{padding-bottom:90px;}
     lastAlert = sig;
     if (!newly.length || notifyState() !== "on") return;
     const it = newly[0];
-    const msg = `${prefs.team}：${evLabel(it.ev)} ${it.ref ? "審判 " : ""}${it.kind === "call" ? "招集中！" : it.ref ? "次の試合の審判です" : "次の試合です"} ${it.m.court ? it.m.court + "コート" : ""}`;
+    const msg = `${prefs.team}：${evLabel(it.ev)} ${it.ref ? "得点係 " : ""}${it.kind === "call" ? "招集中！" : it.ref ? "次の試合の審判です" : "次の試合です"} ${it.m.court ? it.m.court + "コート" : ""}`;
     try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch {}
     beep();
     try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("クラスマッチ", { body: msg }); } catch {}
@@ -1423,7 +1463,7 @@ body.hasAlert main{padding-bottom:90px;}
     d.className = "mc st-" + st;
     d.innerHTML = `<div class="mcHead"><span class="rn">${escapeHtml(info.rName(m))}</span>${m.matchNum ? `<span>第${m.matchNum}試合</span>` : ""}<span class="t">${curEv ? timeHtml(m, curEv) : fmtTime(m.scheduledStart) || ""}</span>${m.court ? `<span>${escapeHtml(m.court)}コート</span>` : ""}<span class="stTag ${st}">${stTxt}</span></div>`
       + `<div class="mcTeams">${row("A", m.teamA, m.scoreA)}<span class="mcVs">vs</span>${row("B", m.teamB, m.scoreB)}</div>`
-      + (curEv && m.state !== "final" && refsOf(m, curEv).length ? `<div class="mcRef">🟨 審判 ${refsOf(m, curEv).map(r => myName(r, r)).join("・")}</div>` : "");
+      + (curEv && m.state !== "final" && refsOf(m, curEv).length ? `<div class="mcRef">🟨 得点係 ${refsOf(m, curEv).map(r => myName(r, r)).join("・")}</div>` : "");
     return d;
   }
   // 終了した試合（1行）
@@ -1471,7 +1511,7 @@ body.hasAlert main{padding-bottom:90px;}
     d.innerHTML = info.now.map(m => `<div class="ns"><span class="stTag ${m.state === "calling" ? "calling" : "playing"}">${m.state === "calling" ? "招集中" : "試合中"}</span>`
       + `<span>${m.court ? escapeHtml(m.court) + "コート" : ""} ${m.matchNum ? "第" + m.matchNum + "試合" : ""}</span>`
       + `<b>${myName(info.nameOf(m, "A"), m.teamA)} <i>vs</i> ${myName(info.nameOf(m, "B"), m.teamB)}</b>`
-      + (refsOf(m, ev0(m)).length ? `<span class="nsRef">🟨 審判 ${refsOf(m, ev0(m)).map(r => myName(r, r)).join("・")}</span>` : "") + `</div>`).join("");
+      + (refsOf(m, ev0(m)).length ? `<span class="nsRef">🟨 得点係 ${refsOf(m, ev0(m)).map(r => myName(r, r)).join("・")}</span>` : "") + `</div>`).join("");
     return d;
   }
 
@@ -1635,10 +1675,10 @@ body.hasAlert main{padding-bottom:90px;}
     if (!pass) { el("passErr").textContent = "パスコードを入れてください"; return; }
     ok.disabled = true; ok.textContent = "確認中…";
     try {
-      const secret = await FirebaseSync.unlockWithPasscode(fbInfo.code, pass);
-      if (!secret) { el("passErr").textContent = "パスコードがちがいます"; return; }
+      const got = await FirebaseSync.unlockWithPasscode(fbInfo.code, pass);
+      if (!got) { el("passErr").textContent = "パスコードがちがいます"; return; }
       location.href = location.pathname.replace(/[^/]*$/, "") + "admin.html?t=" + encodeURIComponent(fbInfo.code)
-        + "&role=input#fbk=" + FirebaseSync.encodeConfig(fbInfo.cfg) + "." + secret;
+        + "&role=input" + (got.venue ? "&venue=" + encodeURIComponent(got.venue) : "") + "#fbk=" + FirebaseSync.encodeConfig(fbInfo.cfg) + "." + got.secret;
     } catch (err) { el("passErr").textContent = "確認できませんでした（通信を確認してください）"; }
     finally { ok.disabled = false; ok.textContent = "入力画面へ"; }
   };
@@ -1679,17 +1719,20 @@ body.hasAlert main{padding-bottom:90px;}
   };
   // 画面を触ったら、その間は切り替えない（読んでいる途中で変わらないように）
   ["pointerdown", "wheel", "keydown"].forEach(t => window.addEventListener(t, (e) => {
+    if (isRoom) return;
     if (e.target.closest && e.target.closest("#rotBar, #settingsPanel, #btnSettings")) return;
     if (rotSec()) { rot.pausedUntil = Math.max(rot.pausedUntil, Date.now() + 30 * 1000); rot.t0 = Date.now(); }
   }, { passive: true }));
   setInterval(() => {
     if (!state) return;
     const sec = rotSec(), evs = evsToday(), cols = effectiveCols();
+    if (isRoom) roomTick();
     if (!sec || (evs.length <= cols && !isSignage())) { paintRot(); return; }
     if (Date.now() < rot.pausedUntil) { paintRot(); return; }
     if (Date.now() - rot.t0 >= sec * 1000) {
       // 掲示モードは「いまのコート」→ 種目 → … の順に回る
       // 自分のクラスを選んでいれば、そのクラスが出る種目だけを、出番の近い順に回す
+      if (isRoom) { roomNext(); paintRot(); return; }
       const mine = !isSignage() && prefs.team && prefs.mineRotate !== false ? myRotationIds() : [];
       const seq = mine.length ? mine : isSignage() ? ["__courts", ...evs.map(e => e.id)] : evs.map(e => e.id);
       if (mine.length && !mine.includes(currentEventId)) { currentEventId = mine[0]; userPickedEvent = true; rot.t0 = Date.now(); slideTo(() => { renderTabs(); renderCurrentEvent(); renderMyDay(); }); paintRot(); return; }
@@ -1727,6 +1770,96 @@ body.hasAlert main{padding-bottom:90px;}
 
   let _rt = null;
   window.addEventListener("resize", () => { clearTimeout(_rt); _rt = setTimeout(() => { if (state) renderCurrentEvent(); }, 200); });
+
+  // ── 教室モード ───────────────────────────────
+  // 自分のクラスの帯を上に固定し、いまのコート → 自分の種目 → ほかの種目 → 総合 を順に自動で流す。
+  // 画面は触っても反応しない（透明なカバー）。どのページも画面に収まるように縮小・拡大する。
+  function roomSeq() {
+    const evs = evsToday();
+    const mine = prefs.team ? myRotationIds().filter(id => evs.some(e => e.id === id)) : [];
+    const rest = evs.map(e => e.id).filter(id => !mine.includes(id));
+    // 自分の種目は2回に1回はさむ（自分のクラスのことが何度も出る）
+    const seq = ["__courts"];
+    rest.forEach((id, i) => { if (mine.length) seq.push(mine[i % mine.length]); seq.push(id); });
+    mine.forEach(id => { if (!seq.includes(id)) seq.push(id); });
+    if (hasOverall()) seq.push("__overall");
+    return seq;
+  }
+  let roomI = 0;
+  function roomNext() {
+    const seq = roomSeq(); if (!seq.length) return;
+    roomI = (Math.max(-1, seq.indexOf(currentEventId)) + 1) % seq.length;
+    currentEventId = seq[roomI]; userPickedEvent = true; rot.t0 = Date.now();
+    slideTo(() => { renderTabs(); renderCurrentEvent(); });
+  }
+  function roomFit() {
+    if (!isRoom) return;
+    const band = el("roomBand"), panes = el("panes");
+    const top = band.offsetHeight + 8;
+    panes.style.top = top + "px";
+    const cards = [el("bracketCard"), el("bracketCard2")].filter(c => !c.classList.contains("hidden"));
+    const W = window.innerWidth - 24, H = window.innerHeight - top - 10;
+    const two = cards.length === 2;
+    const wide = currentEventId === "__courts" || currentEventId === "__overall";
+    cards.forEach(c => { c.style.transform = ""; c.style.width = wide ? W + "px" : ""; });
+    cards.forEach(c => {
+      const w = c.scrollWidth, h = c.scrollHeight, cw = two ? W / 2 - 8 : W;
+      const sc = Math.min(cw / w, H / h, 2.2);
+      c.style.transform = `scale(${sc.toFixed(4)})`;
+      c.style.marginLeft = Math.max(0, (cw - w * sc) / 2) + "px";
+    });
+  }
+  function roomPages() {
+    const seq = roomSeq(), i = seq.indexOf(currentEventId);
+    return seq.map((id, k) => `<i class="${k === i ? "on" : ""}${id !== "__courts" && id !== "__overall" && myRotationIds().includes(id) ? " me" : ""}"></i>`).join("");
+  }
+  function paintRoomBand() {
+    if (!isRoom) return;
+    const band = el("roomBand"), t = state?.tournament || {};
+    const team = prefs.team;
+    let msg = "";
+    if (!team) msg = `<span class="rbMsg">クラスを指定するとここに自分のクラスの予定が出ます（リンクに ?class=2-3 など）</span>`;
+    else {
+      const items = myDayItems();
+      const pri = { call: 0, play: 1, next: 2 };
+      const live = items.filter(it => it.m && pri[it.kind] != null).sort((a, b) => (pri[a.kind] - pri[b.kind]) || ((a.ahead || 0) - (b.ahead || 0)) || ((a.ref ? 1 : 0) - (b.ref ? 1 : 0)));
+      const it = live[0];
+      if (!it) msg = `<span class="rbMsg">${items.length ? escapeHtml(items[0].text || "今日の試合は終わりました") : "今日の出番はありません"}</span>`;
+      else {
+        const m = it.m, where = `${m.court ? m.court + "コート" : ""}${m.matchNum ? " 第" + m.matchNum + "試合" : ""}`;
+        const role = it.ref ? "得点係" : "試合";
+        const head = it.kind === "call" ? `📢 いますぐ ${escapeHtml(where)} へ（${role}）`
+          : it.kind === "play" ? `🔴 ${escapeHtml(where)} で${it.ref ? "得点係中" : "試合中"}`
+          : it.ahead === 0 ? `⏭ 次は${it.ref ? "得点係" : "出番"}！ ${escapeHtml(where)}`
+          : `${it.ref ? "🟨 得点係の番" : "次の出番"}まで あと <b>${it.ahead}</b> 試合 ・ ${escapeHtml(where)}`;
+        const vs = it.ref ? `${escapeHtml(m.teamA || "未定")} vs ${escapeHtml(m.teamB || "未定")}` : `vs ${escapeHtml(it.opp || "未定")}`;
+        const est = estStart(m, it.ev);
+        // 要項の流れ: 1つ前の試合の開始時刻に会場へ集合・受付は試合の10分前
+        const seqC = courtSeq(m, it.ev), ci = seqC.findIndex(o => o.x === m), prevM = ci > 0 ? seqC[ci - 1] : null;
+        const arrive = prevM ? Math.min(estStart(prevM.x, prevM.e), est - 10 * 60000) : est - 10 * 60000;
+        const go = isFinite(arrive) ? `<span class="rbGo">🏃 ${it.kind === "call" || it.kind === "play" || arrive <= Date.now() ? "<b>いますぐ会場へ</b>" : `<b>${hm(arrive)}</b> に会場へ集合`}${it.ref ? "" : "（受付は10分前）"}</span>` : "";
+        msg = `<span class="rbEv">${escapeHtml(evLabel(it.ev))}</span><span class="rbMain k-${it.kind}">${head}</span><span class="rbSub">${vs} ・ ${timeHtml(m, it.ev)}</span>${go}`
+          + (live.length > 1 ? `<span class="rbMore">ほか${live.length - 1}件</span>` : "");
+      }
+    }
+    band.className = "roomBand" + (team ? "" : " noTeam");
+    band.innerHTML = `<div class="rbTeam">${team ? escapeHtml(team) : "👀"}</div><div class="rbBody">${msg}</div>`
+      + `<div class="rbSide"><div class="rbClock">${hm(Date.now())}</div><div class="rbPages">${roomPages()}</div></div>`;
+  }
+  function roomTick() { paintRoomBand(); }
+  if (isRoom) {
+    document.body.classList.add("room");
+    prefs.rotate = new URLSearchParams(location.search).get("rotate") || "12";
+    prefs.cols = "1";
+    const band = document.createElement("div"); band.id = "roomBand"; band.className = "roomBand"; document.body.appendChild(band);
+    const shield = document.createElement("div"); shield.id = "roomShield"; document.body.appendChild(shield);
+    // 触る・キー・右クリック・ピンチを受け付けない
+    ["pointerdown", "pointerup", "click", "dblclick", "contextmenu", "touchstart", "touchmove", "wheel", "keydown", "gesturestart"].forEach(t =>
+      window.addEventListener(t, (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, passive: false }));
+    const _rc = renderCurrentEvent;
+    renderCurrentEvent = function () { _rc(); paintRoomBand(); requestAnimationFrame(roomFit); };
+    window.addEventListener("resize", () => requestAnimationFrame(roomFit));
+  }
 
   // ── Kick off ───────────────────────────────
   loadState();

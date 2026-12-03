@@ -1137,3 +1137,11 @@ body.roleInput:not(.showTree) #eventView #firstHint { display:none !important; }
 .chChip.wx.on[data-w="rain"] { background:#1d4ed8; border-color:#1d4ed8; }
 .chChip.wx.on[data-w="sun"] { background:#d97706; border-color:#d97706; }
 .wxNote { font-size:12px; color:var(--muted); font-weight:600; }
+/* 会場ごとのパスコード */
+.vpLead{margin:8px 0 4px;font-size:13px;}
+.vpList{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;}
+.vpRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border,#ddd);border-radius:8px;background:#fff;color:#111;}
+.vpRow.on{border-color:#16a34a;background:#f0fdf4;}
+.vpName{min-width:6em;} .vpState{font-size:12px;min-width:7em;}
+.vpIn{flex:1;min-width:9em;}
+.chLock{margin-left:8px;font-size:12px;color:#b45309;font-weight:700;}

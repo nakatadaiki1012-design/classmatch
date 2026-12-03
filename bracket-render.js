@@ -304,8 +304,8 @@
           const mineRef = opt.highlightTeam && refs.includes(opt.highlightTeam);
           if (mineRef) g.append(el("path", { d: `M${x + 1} ${ry} H${x + cardW - 1} V${ry + refH - 8} Q${x + cardW - 1} ${ry + refH - 1} ${x + cardW - 8} ${ry + refH - 1} H${x + 8} Q${x + 1} ${ry + refH - 1} ${x + 1} ${ry + refH - 8} Z`, class: "bvMineBg" }));
           const maxU = (cardW - 14) / (capFs * 1.06);
-          let txt = "審判 " + refs.map(teamLabel).join("・");
-          if (textUnits(txt) > maxU) txt = "審 " + refs.map(teamLabel).join("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
+          let txt = "得点係 " + refs.map(teamLabel).join("・");
+          if (textUnits(txt) > maxU) txt = "得 " + refs.map(teamLabel).join("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
           g.append(el("text", { x: x + 7, y: ry + refH / 2 + 1, class: "bvRef" + (mineRef ? " mine" : ""), style: `font-size:${capFs}px` }, fit(txt, maxU)));
         }
       }

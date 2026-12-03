@@ -120,10 +120,15 @@
   const ROLE_KEY = "cm_role";
   let role = (() => { try { return localStorage.getItem(ROLE_KEY) === "input" ? "input" : "admin"; } catch { return "admin"; } })();
   const isInput = () => role === "input";
+  // 会場ごとのパスコードで入った入力係は、その会場の試合だけを入力できる
+  const VENUE_KEY = "cm_venue";
+  let inputVenue = (() => { try { return localStorage.getItem(VENUE_KEY) || ""; } catch { return ""; } })();
+  const venueOfM = (m) => window.CMCore.venueOfCourt(m?.court || "");
+  function venueAllowed(m) { return !isInput() || !inputVenue || venueOfM(m) === inputVenue; }
   function applyRole() {
     document.body.classList.toggle("roleInput", isInput());
     el("inputGuide")?.classList.toggle("hidden", !isInput());
-    const sp = document.querySelector("header.top h1 span"); if (sp) sp.textContent = isInput() ? "入力係" : "管理";
+    const sp = document.querySelector("header.top h1 span"); if (sp) sp.textContent = isInput() ? (inputVenue ? "入力係・" + inputVenue : "入力係") : "管理";
     if (el("btnShowTree")) el("btnShowTree").onclick = () => {
       const on = document.body.classList.toggle("showTree");
       el("btnShowTree").textContent = on ? "🌳 ツリーを隠す" : "🌳 ツリーも見る";
@@ -131,7 +136,7 @@
     };
     if (el("btnQuitInput")) el("btnQuitInput").onclick = () => {
       if (!confirm("入力係をやめて、見るだけの画面に戻りますか？")) return;
-      try { localStorage.removeItem(ROLE_KEY); } catch {}
+      try { localStorage.removeItem(ROLE_KEY); localStorage.removeItem(VENUE_KEY); } catch {}
       const l = liveCfg(), cfg = FS?.getConfig();
       location.href = pageDir() + "viewer.html" + (l?.code && cfg ? "?t=" + l.code + "#fb=" + FS.encodeConfig(cfg) : "");
     };
@@ -588,9 +593,14 @@
           const withClass = (c) => link.replace(/(\?t=[^#&]*)/, `$1&class=${encodeURIComponent(c)}`);
           cl.innerHTML = classes.length ? classes.map(c => `<button class="ghost lsClassBtn" data-c="${escapeHtml(c)}">📋 ${escapeHtml(c)}</button>`).join("") : `<div class="small">クラスを登録すると表示されます</div>`;
           cl.querySelectorAll(".lsClassBtn").forEach(b => b.onclick = () => copyText(withClass(b.dataset.c), `${b.dataset.c} 用のリンクをコピーしました`));
+          const rl = el("lsRoomLinks");
+          if (rl) {
+            rl.innerHTML = classes.map(c => `<button class="ghost lsClassBtn" data-c="${escapeHtml(c)}">🏫 ${escapeHtml(c)}</button>`).join("");
+            rl.querySelectorAll(".lsClassBtn").forEach(b => b.onclick = () => copyText(withClass(b.dataset.c) .replace("#", "&mode=room#"), `${b.dataset.c} の教室用リンクをコピーしました`));
+          }
         }
       }
-      renderPassUI();
+      renderPassUI(); renderVenuePass();
       if (el("lsToggle")) el("lsToggle").textContent = on ? "⏸ 共有を停止" : "▶ 共有を再開";
       if (el("lsRepublish")) el("lsRepublish").disabled = !on;
     }
@@ -635,6 +645,56 @@
     try { await ensureLiveConn(); await FS.clearPasscode(l.code, l.secret, l.passHash); delete l.passHash; delete l.passHint; saveState(); renderPassUI(); toast("パスコードを無効にしました", "info", 2500); }
     catch (e) { toast("できませんでした：" + FS.explain(e), "error", 5000); }
   };
+  // ── 会場ごとのパスコード ──
+  function venuesInState() {
+    const set = new Set();
+    state.events.forEach(ev => [...ev.matches, ...(ev.loserMatches || [])].forEach(m => { if (m.court) set.add(window.CMCore.venueOfCourt(m.court)); }));
+    return [...set];
+  }
+  function renderVenuePass() {
+    const box = el("lsVenuePass"); if (!box) return;
+    const l = liveCfg() || {}, vp = l.venuePass || {}, vs = venuesInState();
+    const sig = vs.join(",") + "|" + JSON.stringify(vp);
+    if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    if (!vs.length) { box.innerHTML = `<div class="small">大会を作るとここに会場が並びます</div>`; return; }
+    box.innerHTML = vs.map(v => {
+      const on = vp[v]?.h;
+      return `<div class="vpRow${on ? " on" : ""}" data-v="${escapeHtml(v)}"><b class="vpName">${escapeHtml(v)}</b>`
+        + `<span class="vpState">${on ? `✅ <b>${escapeHtml(vp[v].hint || "")}</b>` : "未設定"}</span>`
+        + `<input class="vpIn" type="text" autocomplete="off" maxlength="20" placeholder="${on ? "新しいパスコード" : "パスコード（6文字以上）"}" aria-label="${escapeHtml(v)}のパスコード" />`
+        + `<button class="vpSet ${on ? "ghost" : "primary"}">${on ? "変更" : "設定"}</button>`
+        + `<button class="vpAuto ghost" title="ランダムに作る">🎲</button>`
+        + (on ? `<button class="vpClear ghost small">無効</button>` : "") + `</div>`;
+    }).join("");
+    box.querySelectorAll(".vpAuto").forEach(b => b.onclick = () => {
+      const abc = "abcdefghjkmnpqrstuvwxyz23456789"; let x = ""; const r = crypto.getRandomValues(new Uint8Array(7)); r.forEach(n => x += abc[n % abc.length]);
+      b.closest(".vpRow").querySelector(".vpIn").value = x;
+    });
+    box.querySelectorAll(".vpSet").forEach(b => b.onclick = async () => {
+      const row = b.closest(".vpRow"), v = row.dataset.v, pass = row.querySelector(".vpIn").value.trim();
+      if (pass.length < 6) return toast("パスコードは6文字以上にしてください（短いと当てられてしまいます）", "warn", 3500);
+      const all = Object.entries(liveCfg()?.venuePass || {}).find(([k, o]) => k !== v && o.hint === pass);
+      if (all || liveCfg()?.passHint === pass) return toast("ほかの会場と同じパスコードは使えません", "warn", 3500);
+      if (!liveActive()) return toast("先にリアルタイム共有を開始してください", "warn", 3000);
+      if (!requirePin()) return;
+      const l = liveCfg(); b.disabled = true;
+      try {
+        await ensureLiveConn();
+        const old = l.venuePass?.[v]?.h;
+        const h = await FS.setPasscode(l.code, l.secret, pass, old, v);
+        l.venuePass = Object.assign({}, l.venuePass, { [v]: { h, hint: pass } });
+        saveState(); renderVenuePass();
+        toast(`${v}のパスコードを設定しました${old ? "（前のパスコードはもう使えません）" : ""}`, "success", 3500);
+      } catch (e) { toast("設定できませんでした：" + FS.explain(e), "error", 5000); }
+      finally { b.disabled = false; }
+    });
+    box.querySelectorAll(".vpClear").forEach(b => b.onclick = async () => {
+      const v = b.closest(".vpRow").dataset.v, l = liveCfg();
+      if (!requirePin() || !confirm(`${v}のパスコードを無効にしますか？`)) return;
+      try { await ensureLiveConn(); await FS.clearPasscode(l.code, l.secret, l.venuePass[v].h); delete l.venuePass[v]; saveState(); renderVenuePass(); toast("無効にしました", "info", 2500); }
+      catch (e) { toast("できませんでした：" + FS.explain(e), "error", 5000); }
+    });
+  }
   if (el("lsCopyInput")) el("lsCopyInput").onclick = () => { if (!requirePin()) return; copyText(teacherLink("input"), "入力係リンクをコピーしました（結果入力だけができます）"); };
   if (el("lsCopyTeacher")) el("lsCopyTeacher").onclick = () => { if (!requirePin()) return; copyText(teacherLink(), "先生用リンクをコピーしました（生徒には送らないでください）"); };
   if (el("lsCopySign")) el("lsCopySign").onclick = () => copyText(signLink(), "掲示用リンクをコピーしました");
@@ -1267,11 +1327,13 @@
           scheduledStart: kyAt(cfg.d1, cfg.start, k * (cfg.d1Min + cfg.d1Gap)), matchNum: k + 1 }));
         k++;
       }));
-      events.push({ id: d1id, sportName: sp.name, gender: g, format: "league", day: 1, venue: `${sp.key}#1`, fixedSchedule: true, ...rain,
+      events.push({ id: d1id, sportName: sp.name, gender: g, format: "league", day: 1, venue: `${sp.key}#1`, fixedSchedule: true, refAuto: "next", ...rain,
         settings: { matchMinutes: cfg.d1Min, turnoverMinutes: cfg.d1Gap, courts: court, startTime: cfg.start, moveMinutes: cfg.move || 0 }, matches: d1 });
       // ── 2日目: 上位・下位トーナメント（12クラス。①⑥の勝者は準決勝へ）＋1回戦敗者戦 ──
       const q = (G, r) => ({ ev: d1id, g: G, r, label: `リーグ${G} ${r}位` });
-      const seedPairs = (r1, r2) => [["A", "B"], ["C", "D"], ["E", "F"], ["B", "A"], ["D", "C"], ["F", "E"]].map(([x, y]) => [q(x, r1), q(y, r2)]);
+      // Excel「リーグ戦順位入力」と同じ並び: ①A1-B2 ②C1-D2 ③E1-F2 ④A2-B1 ⑤C2-D1 ⑥E2-F1（下位は3位・4位で同じ）
+      const seedPairs = (r1, r2) => [["A", r1, "B", r2], ["C", r1, "D", r2], ["E", r1, "F", r2], ["A", r2, "B", r1], ["C", r2, "D", r1], ["E", r2, "F", r1]]
+        .map(([x, rx, y, ry]) => [q(x, rx), q(y, ry)]);
       const tiers = [{ tier: "upper", name: "上位", pairs: seedPairs(1, 2), base: 0, cons: 12, r2: 18, sf: 22, f: 26 },
                      { tier: "lower", name: "下位", pairs: seedPairs(3, 4), base: 6, cons: 15, r2: 20, sf: 24, f: 27 }];
       for (const T of tiers) {
@@ -1302,7 +1364,7 @@
         const first = { 1: "R2-0", 2: "R1-2", 3: "R1-3", 4: "R1-4", 5: "R1-5", 6: "R2-3" };
         [[1, 2], [3, 4], [5, 6]].forEach(([a, b], i) => lms.push(blankM(Object.assign({ round: 1, slot: i, isLoserMatch: true,
           lsrcA: first[a], lsrcB: first[b], qA: `${circled(T.base + a)}の負け`, qB: `${circled(T.base + b)}の負け` }, num(T.cons + i + 1)))));
-        events.push({ id: `d2-${sp.key}-${g}-${T.tier}`, sportName: sp.name + T.name, gender: g, format: "tournament", day: 2, tier: T.tier,
+        events.push({ id: `d2-${sp.key}-${g}-${T.tier}`, sportName: sp.name + T.name, gender: g, format: "tournament", day: 2, tier: T.tier, refAuto: "next",
           venue: `${sp.key}#2`, fixedSchedule: true, loserLabel: "1回戦敗者戦", ...rain,
           settings: { matchMinutes: cfg.d2Min, turnoverMinutes: cfg.d2Gap, courts: court, startTime: cfg.start, moveMinutes: cfg.move || 0 },
           matches: ms, loserMatches: lms });
@@ -1359,7 +1421,7 @@
     }
     [29, 30].forEach((n, s) => lms.push(blankM(Object.assign({ round: 3, slot: s, isLoserMatch: true }, nx(3, s, true), num(n)))));
     lms.push(blankM(Object.assign({ round: 4, slot: 0, isLoserMatch: true }, num(33))));
-    return { id: `d${day}-dodge-X`, sportName: "ドッジ", gender: "X", format: "tournament", day, rain: "rain",
+    return { id: `d${day}-dodge-X`, sportName: "ドッジ", gender: "X", format: "tournament", day, rain: "rain", refAuto: "next",
       ...(day === 2 ? { pointTier: "upper" } : {}),
       venue: `dodge#${day}`, fixedSchedule: true, loserLabel: "1回戦敗退トーナメント",
       settings: { matchMinutes: MIN, turnoverMinutes: GAP, courts: court, startTime: cfg.start, moveMinutes: 0 },
@@ -1426,7 +1488,8 @@
         <label>入替(分) <input class="turnMin"  type="number" min="0" value="${Number(v.turnoverMinutes ?? 2)}" style="width:75px"/></label>
         <label>審判 <select class="refMode">
             <option value="" ${v.refAuto ? "" : "selected"}>なし</option>
-            <option value="prevLoser" ${v.refAuto ? "selected" : ""}>前の試合で負けたクラス</option>
+            <option value="prevLoser" ${v.refAuto && v.refAuto !== "next" ? "selected" : ""}>前の試合で負けたクラス</option>
+            <option value="next" ${v.refAuto === "next" ? "selected" : ""}>次の試合のクラス（得点係）</option>
           </select></label>
         <label title="教室などからこの会場まで歩く時間。生徒の画面に「○時○分ごろ移動を始めよう」と出ます">移動(分) <input class="moveMin" type="number" min="0" max="30" value="${v.moveMinutes != null ? Number(v.moveMinutes) : ""}" placeholder="0" style="width:70px"/></label>
         <label>コート名 <input class="courts" value="${escapeHtml(v.courts ?? "A,B")}" placeholder="例：A,B" style="width:170px"/></label>
@@ -1496,7 +1559,7 @@
         matchMinutes: Number(card.querySelector(".matchMin").value),
         turnoverMinutes: Number(card.querySelector(".turnMin").value),
         moveMinutes: Number(card.querySelector(".moveMin")?.value) || 0,
-        refAuto: card.querySelector(".refMode")?.value === "prevLoser",
+        refAuto: ({ prevLoser: true, next: "next" })[card.querySelector(".refMode")?.value] || false,
         courts: (card.querySelector(".courts").value || "A").trim(),
         startTime: card.querySelector(".startTime").value || "09:00",
         participants: Number(card.querySelector(".participants")?.value) || null,   // 空欄 = 全クラス
@@ -1977,7 +2040,7 @@
           if (gender === "F" && sport.f === false) continue;
           if (gender === "X" && sport.x !== true) continue;
           const nev = makeEvent(`${sport.name}-${gender}`, sport, gender, t.classes);
-          if (sport.refAuto) nev.refAuto = true;
+          if (sport.refAuto) nev.refAuto = sport.refAuto;
           state.events.push(nev);
         }
         // 男子・女子などが同じコートを使うので、まとめて時間を割り当てる（同じ時刻に同じコートが重ならない）
@@ -2018,7 +2081,7 @@
     for (const sport of sports) {
       const evs = state.events.filter(e => e.sportName === sport.name);
       if (!evs.length) continue;
-      evs.forEach(e => { e.settings = Object.assign({}, e.settings, sport); if (sport.refAuto) e.refAuto = true; else delete e.refAuto; });
+      evs.forEach(e => { e.settings = Object.assign({}, e.settings, sport); if (sport.refAuto) e.refAuto = sport.refAuto; else delete e.refAuto; });
       scheduleSport(sport, evs); n += evs.length;
     }
     return n;
@@ -2422,8 +2485,9 @@
   function renderCourtHub() {
     const hub = el("courtHub"); if (!hub) return;
     if (!state.events.length) { hub.innerHTML = ""; return; }
-    const courts = allCourts();
-    let sel = getCourtSel(); if (sel && !courts.some(c => c.key === sel)) { sel = ""; setCourtSel(""); }
+    const courts = allCourts().filter(c => !isInput() || !inputVenue || window.CMCore.venueOfCourt(c.court) === inputVenue);
+    let sel = getCourtSel();
+    if (isInput() && inputVenue && !sel && courts.length === 1) { sel = courts[0].key; setCourtSel(sel); } if (sel && !courts.some(c => c.key === sel)) { sel = ""; setCourtSel(""); }
     const nm = (t) => escapeHtml(formatTeamName(t) || t || "未定");
     const nmS = (m, sd) => { const t = sd === "A" ? m.teamA : m.teamB; return t ? nm(t) : `<span class="tbdName">${escapeHtml((sd === "A" ? m.qA : m.qB) || "未定")}</span>`; };
     const gl = (ev) => (ev.gender === "F" ? "女子" : ev.gender === "M" ? "男子" : "混合") + (ev.tier === "upper" ? "・上位" : ev.tier === "lower" ? "・下位" : "") + (ev.group ? "" : "");
@@ -2454,7 +2518,7 @@
         const st = m.state === "playing" ? `<span class="chSt playing">試合中</span>` : m.state === "calling" ? `<span class="chSt calling">招集中</span>` : i === 0 ? `<span class="chSt next">次</span>` : "";
         const refs = refsOfAdmin(m, o.ev);
         return `<div class="chQ ${m.state}${i === 0 ? " first" : ""}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">
-          <div class="chQm">${st}<b>${gl(o.ev)}${m.group ? ` リーグ${m.group}` : ""}${m.isLoserMatch ? " 敗者戦" : ""} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 審判 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
+          <div class="chQm">${st}<b>${gl(o.ev)}${m.group ? ` リーグ${m.group}` : ""}${m.isLoserMatch ? " 敗者戦" : ""} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 得点係 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
           ${ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
             : `<div class="chWait">${nmS(m, "A")} vs ${nmS(m, "B")}（相手が決まるのを待っています）</div>`}
         </div>`;
@@ -2465,7 +2529,7 @@
         return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>修正</span></button>`;
       }).join("") + `</details>`;
     }
-    hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? "担当コート" : "いまのコート"}</b></div>` + chips + body;
+    hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
     hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
     hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));
     hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderCourtHub(); });
@@ -3887,6 +3951,8 @@
     return arr;
   }
   function quickLeague(key, winner) {
+    const qm = currentEvent && findMatchByKey([...currentEvent.matches, ...(currentEvent.loserMatches || [])], key);
+    if (qm && !venueAllowed(qm)) return toast(`この試合は${venueOfM(qm)}の試合です。${inputVenue}の入力係は入力できません`, "warn", 3500);
     openResultModal(key);                  // 入力欄をこの試合の内容にそろえてから確定
     const a = el("mScoreA"), b = el("mScoreB");
     if (a && b && (a.value === "" || b.value === "")) { a.value = ""; b.value = ""; }
@@ -4267,6 +4333,7 @@
     const allM = currentEvent.loserMatches ? [...currentEvent.matches, ...currentEvent.loserMatches] : currentEvent.matches;
     const m = findMatchByKey(allM, matchKey);
     if (!m) return;
+    if (!venueAllowed(m)) return toast(`この試合は${venueOfM(m)}の試合です。${inputVenue}の入力係は入力できません`, "warn", 3500);
     const overlay = el("resultModal");
     if (!overlay) return;
 
@@ -4353,6 +4420,7 @@
     const seq = [];
     state.events.forEach(e => { if (window.CMCore.venueKey(e) !== window.CMCore.venueKey(ev)) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (!x.isBye && x.court === m.court) seq.push(x); }); });
     seq.sort((a, b) => (a.scheduledStart || "").localeCompare(b.scheduledStart || "") || ((+a.matchNum || 0) - (+b.matchNum || 0)));
+    if (ev.refAuto === "next") { const nx = seq[seq.indexOf(m) + 1]; return nx ? [nx.teamA || nx.qA || "次の試合のクラス", nx.teamB || nx.qB || "次の試合のクラス"].filter((v, k, arr) => arr.indexOf(v) === k) : []; }
     const prev = seq[seq.indexOf(m) - 1];
     if (!prev) return [];
     if (prev.state === "final") { if (prev.draw || !prev.winner) return []; const l = prev.winner === "A" ? prev.teamB : prev.teamA; return l ? [l] : []; }
@@ -4540,7 +4608,12 @@
     if (!cfg) return;
     // リンクの種類でこの端末の役割が決まる（入力係リンク → 入力係、先生用リンク → 先生）
     role = new URLSearchParams(location.search).get("role") === "input" ? "input" : "admin";
-    try { if (role === "input") localStorage.setItem(ROLE_KEY, "input"); else localStorage.removeItem(ROLE_KEY); } catch {}
+    inputVenue = role === "input" ? (new URLSearchParams(location.search).get("venue") || "") : "";
+    try {
+      if (role === "input") localStorage.setItem(ROLE_KEY, "input"); else localStorage.removeItem(ROLE_KEY);
+      if (inputVenue) localStorage.setItem(VENUE_KEY, inputVenue); else localStorage.removeItem(VENUE_KEY);
+    } catch {}
+    applyRole();
     const cur = state.tournament.liveShare;
     if (cur?.code && cur.code !== code && state.events.length && !confirm("この端末の大会データを、共有されている大会に切り替えます。よろしいですか？")) return;
     FS.setConfig(cfg); _live.inited = false;
@@ -4549,7 +4622,7 @@
     takeSnap();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     history.replaceState(null, "", location.pathname);       // 鍵をアドレスバーに残さない
-    toast(role === "input" ? "入力係として参加しました。担当のコートを選んでください" : "共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
+    toast(role === "input" ? (inputVenue ? `${inputVenue}の入力係として参加しました。${inputVenue}の試合だけを入力できます` : "入力係として参加しました。担当のコートを選んでください") : "共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
   })();
   // はじめての人向けの入れ方ヒント（「わかった」で以後は出さない）
   try { if (!localStorage.getItem("cm_hint_done")) el("firstHint")?.classList.remove("hidden"); } catch {}

@@ -181,11 +181,12 @@
     return Array.from(new Uint8Array(buf), x => x.toString(16).padStart(2, "0")).join("");
   }
   // 先生: パスコードを設定（前のパスコードは使えなくする）
-  async function setPasscode(code, secret, pass, oldHash) {
+  // venue を渡すと「その会場だけ」のパスコード（入力画面がその会場の試合だけになる）
+  async function setPasscode(code, secret, pass, oldHash, venue) {
     const h = await passHash(code, pass);
     const TS = window.firebase.database.ServerValue.TIMESTAMP;
     const upd = { secret, "auth/k": secret, "auth/ts": TS };
-    upd["keys/" + h] = secret;
+    upd["keys/" + h] = venue ? { s: secret, v: venue } : secret;
     if (oldHash && oldHash !== h) upd["keys/" + oldHash] = null;
     await need().ref("tournaments/" + code).update(upd);
     return h;
@@ -195,12 +196,14 @@
     const TS = window.firebase.database.ServerValue.TIMESTAMP;
     await need().ref("tournaments/" + code).update({ secret, "auth/k": secret, "auth/ts": TS, ["keys/" + oldHash]: null });
   }
-  // 体育委員: パスコードが合っていれば鍵が返る（違えば null）
+  // 体育委員: パスコードが合っていれば { secret, venue } が返る（違えば null）
   async function unlockWithPasscode(code, pass) {
     const h = await passHash(code, pass);
     const snap = await need().ref("tournaments/" + code + "/keys/" + h).once("value");
     const v = snap.val();
-    return typeof v === "string" && v ? v : null;
+    if (typeof v === "string" && v) return { secret: v, venue: "" };
+    if (v && typeof v.s === "string" && v.s) return { secret: v.s, venue: String(v.v || "") };
+    return null;
   }
 
   // 生徒側: 公開データの購読。返り値は購読解除関数

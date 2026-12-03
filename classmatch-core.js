@@ -4,6 +4,8 @@
   const allOf = (ev) => [...(ev.matches || []), ...(ev.loserMatches || [])];
 
   // 同じコートの試合をまとめる単位。2日制では日ごとに分ける（1日目と2日目の予定が混ざらない）
+  // コート名から会場名（「体育館A」→「体育館」）。体育委員のパスコードは会場ごと
+  function venueOfCourt(c) { const s = String(c || "").trim(); return s.replace(/[A-ZＡ-Ｚ0-9０-９]+$/, "") || s; }
   function venueKey(ev) { return ev.venue || ((ev.sportName || "") + "#" + (ev.day || "")); }
 
   // 1試合の結果を勝点表に足す（点数があれば得失点も。点数が空なら勝敗だけ）
@@ -89,5 +91,5 @@
     return arr;
   }
 
-  window.CMCore = { venueKey, standings, groupsOf, overall, placements, POINTS, addResult, weatherOf, isActive };
+  window.CMCore = { venueOfCourt, venueKey, standings, groupsOf, overall, placements, POINTS, addResult, weatherOf, isActive };
 })();
