@@ -2505,7 +2505,7 @@
     const wNow = curDay && hasRainPlan() ? window.CMCore.weatherOf(state, curDay) : null;
     const wxChips = !wNow ? "" : isInput() ? `<div class="chLead">${wNow === "rain" ? "☔ " + curDay + "日目は<b>雨天の予定</b>です" : "☀ " + curDay + "日目は晴れの予定です"}</div>`
       : `<div class="chChips wxChips"><button class="chChip wx${wNow === "sun" ? " on" : ""}" data-w="sun">☀ 晴れの予定</button><button class="chChip wx${wNow === "rain" ? " on" : ""}" data-w="rain">☔ 雨天の予定</button><small class="wxNote">${curDay}日目の天気（切り替えると全員の画面が変わります）</small></div>`;
-    const chips = dayChips + wxChips + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
+    const chips = (isInput() ? "" : dayChips + wxChips) + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
       + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`;
     let body = "";
     if (!sel) {
@@ -2522,7 +2522,8 @@
       const open = c.list.filter(o => o.m.state !== "final"), done = c.list.filter(o => o.m.state === "final").reverse();
       body = `<div class="chQueueHead"><b>${escapeHtml(c.court)}</b> ${escapeHtml(c.sport)} <span>残り ${open.length} 試合</span></div>`;
       if (!open.length) body += `<div class="chIdle">🎉 このコートの試合はすべて終わりました</div>`;
-      body += open.slice(0, 8).map((o, i) => {
+      body += open.slice(0, isInput() ? 2 : 8).map((o, i) => {
+        if (isInput() && i === 1) return `<div class="chNextLine">次: ${nmS(o.m, "A")} vs ${nmS(o.m, "B")} <span class="mono">${escapeHtml(fmtTime(o.m.scheduledStart) || "")}</span></div>`;
         const m = o.m, ready = !!(m.teamA && m.teamB), lg = o.ev.format === "league";
         const st = m.state === "playing" ? `<span class="chSt playing">試合中</span>` : m.state === "calling" ? `<span class="chSt calling">招集中</span>` : i === 0 ? `<span class="chSt next">次</span>` : "";
         const refs = refsOfAdmin(m, o.ev);
@@ -2532,13 +2533,14 @@
             : `<div class="chWait">${nmS(m, "A")} vs ${nmS(m, "B")}（相手が決まるのを待っています）</div>`}
         </div>`;
       }).join("");
-      if (open.length > 8) body += `<div class="small chMoreNote">ほか ${open.length - 8} 試合</div>`;
+      if (open.length > 8 && !isInput()) body += `<div class="small chMoreNote">ほか ${open.length - 8} 試合</div>`;
       if (done.length) body += `<details class="chDone"><summary>終わった試合（${done.length}）— まちがいの修正はここから</summary>` + done.slice(0, 12).map(o => {
         const m = o.m, w = m.draw ? "引き分け" : `${nm(m.winner === "A" ? m.teamA : m.teamB)} の勝ち`, sc = m.scoreA != null && m.scoreA !== "" ? ` ${m.scoreA}-${m.scoreB}` : "";
         return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>修正</span></button>`;
       }).join("") + `</details>`;
     }
-    hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
+    if (isInput()) { hub.innerHTML = chips + body; }
+    else hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
     hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
     hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));
     hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderCourtHub(); });
@@ -4631,7 +4633,7 @@
     takeSnap();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     history.replaceState(null, "", location.pathname);       // 鍵をアドレスバーに残さない
-    toast(role === "input" ? (inputVenue ? `${inputVenue}の入力係として参加しました。${inputVenue}の試合だけを入力できます` : "入力係として参加しました。担当のコートを選んでください") : "共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
+    toast(role === "input" ? (inputVenue ? `${inputVenue}の入力画面です` : "入力係として参加しました。担当のコートを選んでください") : "共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
   })();
   // この端末にまだ大会が無いとき: サイトの「開催中の大会」（site-config.js）をパスコードだけで開けるようにする
   (function offerDefaultJoin() {

@@ -1156,3 +1156,15 @@ body.roleInput .courtHub .chQb .lgWin { font-size:22px; min-height:72px; flex:1;
 body.roleInput .courtHub .chQb .lgDraw { min-height:72px; }
 body.roleInput .courtHub .chQm { font-size:15px; }
 .vpCopy { width:100%; }
+/* 入力係: 必要なものだけ */
+body.roleInput #headerMeta, body.roleInput #liveBadge.ok { display:none !important; }
+body.roleInput .inputGuide { justify-content:space-between; }
+body.roleInput .inputGuide b { font-size:18px; }
+body.roleInput #btnQuitInput { order:9; margin-left:auto; font-size:11px; opacity:.6; }
+body.roleInput .chQueueHead span { font-size:13px; color:#6b7280; }
+body.roleInput .chDone { margin-top:16px; font-size:13px; }
+.chNextLine { margin:10px 4px; font-size:15px; color:#6b7280; }
+body.roleInput .courtHub .chQb { display:flex; flex-direction:column; gap:8px; }
+body.roleInput .courtHub .chQb button { width:100%; }
+body.roleInput .courtHub .chQb .lgDraw { min-height:44px; font-size:14px; }
+body.roleInput .courtHub .chQb .lgMore { min-height:36px; font-size:13px; }
