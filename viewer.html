@@ -496,6 +496,8 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
 .rbMsg{font-size:clamp(18px,2vw,32px);}
 .rbSide{text-align:right;} .rbClock{font-size:clamp(22px,2.4vw,40px);font-weight:800;font-variant-numeric:tabular-nums;}
 .rbPages{display:flex;gap:5px;justify-content:flex-end;margin-top:4px;} .rbPages i{width:10px;height:10px;border-radius:50%;background:#475569;} .rbPages i.me{background:#a16207;} .rbPages i.on{background:#fff;transform:scale(1.3);}
+.mdTap{font-size:12px;opacity:.7;font-weight:400;}
+.ctlRow{justify-content:flex-end;}
 </style>
 </head>
 <body>
@@ -532,13 +534,17 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
           <div id="eventStatusBadge"></div>
         </div>
         <div class="ctlRow">
-          <div class="seg" id="segView" role="group" aria-label="表示">
-            <button data-v="auto">自動</button><button data-v="tree">表</button><button data-v="list">一覧</button>
-          </div>
-          <select id="myTeam" aria-label="自分のクラス"><option value="">👤 クラス</option></select>
-          <button id="btnSettings" class="iconBtn" aria-label="表示の設定" aria-expanded="false">⚙</button>
+          <button id="btnSettings" class="iconBtn wide" aria-label="表示の設定" aria-expanded="false">⚙ 設定</button>
         </div>
         <div id="settingsPanel" class="hidden">
+          <div class="setRow"><span class="setLbl">自分のクラス</span>
+            <select id="myTeam" aria-label="自分のクラス"><option value="">👤 クラス</option></select></div>
+          <div class="setRow"><span class="setLbl">見かた</span>
+            <div class="seg" id="segView" role="group" aria-label="表示">
+              <button data-v="auto">自動</button><button data-v="tree">表</button><button data-v="list">一覧</button>
+            </div></div>
+          <div class="setRow"><span class="setLbl">呼び出し</span>
+            <button id="btnNotify" class="iconBtn wide" type="button">🔕 呼び出しを知らせる</button></div>
           <div class="setRow"><span class="setLbl">表の向き</span>
             <div class="seg" id="segOrient" role="group" aria-label="表の向き">
               <button data-v="h">横型</button><button data-v="v">縦型</button>
@@ -586,7 +592,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
       <div id="cpGrades" class="cpGrades"></div>
       <div id="cpClasses" class="cpClasses"></div>
       <button id="cpSkip" type="button" class="cpSkip">選ばずに見る</button>
-      <button id="cpScorer" type="button" class="cpScorer hidden">✍️ 体育委員として結果を入力する（パスコード）</button>
+      <button id="cpScorer" hidden type="button" class="cpScorer hidden">✍️ 体育委員として結果を入力する（パスコード）</button>
     </div>
   </div>
   <!-- 体育委員: パスコードを入れて入力係になる -->
@@ -1287,12 +1293,10 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     };
     const alertOn = notifyState() === "on";
     box.innerHTML = `<div class="mdHead"><span>👤 ${nw(prefs.team)} の今日の予定</span>`
-      + `<span class="mdBtns"><button class="mdBell${mineRotOn() ? " on" : ""}" id="mdRot">${mineRotOn() ? "🔄 自動切替 ON" : "🔄 種目を自動で切替"}</button>`
-      + `<button class="mdBell${alertOn ? " on" : ""}" id="mdBell">${alertOn ? "🔔 呼び出し通知 ON" : "🔕 呼び出しを知らせる"}</button></span></div>`
+      + `<small class="mdTap">押すとその種目へ</small></div>`
       + items.map(row).join("");
     box.querySelectorAll(".mdRow").forEach(b => b.onclick = () => { userPickedEvent = true; currentEventId = b.dataset.ev; renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracketCard").scrollIntoView({ behavior: "smooth", block: "start" }); });
-    el("mdBell").onclick = toggleNotify;
-    el("mdRot").onclick = toggleMineRotate;
+    if (el("btnNotify")) { el("btnNotify").textContent = alertOn ? "🔔 呼び出し通知 ON" : "🔕 呼び出しを知らせる"; el("btnNotify").onclick = toggleNotify; }
     checkAlerts(items);
     paintMyAlert(items);
   }
