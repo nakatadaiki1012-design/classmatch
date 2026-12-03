@@ -601,6 +601,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
   </div>
 
 <script src="classmatch-core.js"></script>
+<script src="site-config.js"></script>
 <script src="firebase-sync.js"></script>
 <script src="bracket-render.js"></script>
 <script>
@@ -657,10 +658,13 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
   // ── Load state ─────────────────────────────
   function loadState() {
     // 0) Firebase（?t=共有コード）… リアルタイム受信
-    const code = new URLSearchParams(location.search).get("t");
+    // ?t= が無く #share= も無いときは、このサイトの「開催中の大会」（site-config.js）を開く
+    const DEF = window.CM_DEFAULT && window.CM_DEFAULT.code ? window.CM_DEFAULT : null;
+    const code = new URLSearchParams(location.search).get("t") || (!/^#share=/.test(location.hash) && DEF ? DEF.code : "");
     if (code && window.FirebaseSync) {
       const m = /(?:^|[#&])fb=([^&]+)/.exec(location.hash);
-      const cfg = (m && FirebaseSync.decodeConfig(m[1])) || FirebaseSync.getConfig();
+      // コードだけのリンク（?t=コード）でも開けるよう、設定はサイトの既定値で補う
+      const cfg = (m && FirebaseSync.decodeConfig(m[1])) || (DEF && DEF.fb) || FirebaseSync.getConfig();
       if (cfg) { startFirebase(code, cfg); return; }
     }
     // 1) URL hash #share=...

@@ -253,7 +253,7 @@
               <div class="rcCan">体育委員は<b>上の「見るだけ」リンク</b>を開き、<b>「✍️ 結果を入力する」→ パスコード</b>で入力係になります。結果の入力と招集だけができ、組み合わせ・時間・設定は変えられません。</div>
               <div class="vpLead"><b>会場ごとのパスコード</b>（おすすめ）: その会場の体育委員は、<b>その会場の試合だけ</b>入力できます。</div>
               <div id="lsVenuePass" class="vpList"></div>
-              <div class="vpLead small">全部の会場を入力できるパスコード（生徒会・本部用）</div>
+              <div class="vpLead small"><b>先生・本部用パスコード</b>（全部の会場を入力できる。先生はこのパスコードで、別の端末の管理画面からこの大会を開けます）</div>
               <div class="passRow">
                 <input id="lsPass" type="text" inputmode="text" autocomplete="off" maxlength="20" placeholder="パスコード（6文字以上）" aria-label="入力パスコード" />
                 <button id="lsPassSet" class="primary">設定</button>
@@ -798,6 +798,7 @@
   </div>
 
   <script src="classmatch-core.js"></script>
+  <script src="site-config.js"></script>
   <script src="firebase-sync.js"></script>
   <script src="bracket-render.js"></script>
   <script src="admin.js"></script>

@@ -4624,6 +4624,36 @@
     history.replaceState(null, "", location.pathname);       // 鍵をアドレスバーに残さない
     toast(role === "input" ? (inputVenue ? `${inputVenue}の入力係として参加しました。${inputVenue}の試合だけを入力できます` : "入力係として参加しました。担当のコートを選んでください") : "共有されている大会に参加しました。結果を入力すると他の先生の画面にも反映されます", "success", 4000);
   })();
+  // この端末にまだ大会が無いとき: サイトの「開催中の大会」（site-config.js）をパスコードだけで開けるようにする
+  (function offerDefaultJoin() {
+    const D = window.CM_DEFAULT;
+    if (!D || !D.code || !FS || state.tournament.liveShare?.code || state.events.length) return;
+    const box = document.createElement("div");
+    box.className = "joinDefault";
+    box.style.cssText = "margin:0 0 16px;padding:16px;border:2px solid var(--primary);border-radius:12px;background:var(--surface2,#f8fafc)";
+    box.innerHTML = `<div style="font-weight:800;font-size:16px;margin-bottom:6px">📡 開催中の大会を開く</div>`
+      + `<div class="small" style="margin-bottom:8px">パスコードを入れると、作成済みの大会（リーグ・トーナメント）がこの端末に読み込まれます。<br>先生・本部用パスコード → 管理画面（全部の操作）／会場のパスコード → その会場の結果入力</div>`
+      + `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="jdPass" type="text" autocomplete="off" placeholder="パスコード" style="flex:1;min-width:160px" />`
+      + `<button id="jdGo" class="primary">開く</button></div><div id="jdErr" class="small" style="color:#dc2626;margin-top:6px"></div>`
+      + `<div class="small" style="margin-top:8px">新しい大会を一から作るときは、この欄は使わずに下の手順で進めてください。</div>`;
+    el("setupView")?.prepend(box);
+    const go = async () => {
+      const pass = (el("jdPass").value || "").trim(), b = el("jdGo");
+      if (!pass) { el("jdErr").textContent = "パスコードを入れてください"; return; }
+      b.disabled = true; b.textContent = "確認中…"; el("jdErr").textContent = "";
+      try {
+        await FS.init(D.fb);
+        const got = await FS.unlockWithPasscode(D.code, pass);
+        if (!got) { el("jdErr").textContent = "パスコードがちがいます"; return; }
+        location.href = pageDir() + "admin.html?t=" + encodeURIComponent(D.code)
+          + (got.venue ? "&role=input&venue=" + encodeURIComponent(got.venue) : "")
+          + "#fbk=" + FS.encodeConfig(D.fb) + "." + got.secret;
+      } catch (e) { el("jdErr").textContent = "確認できませんでした（通信を確認してください）"; }
+      finally { b.disabled = false; b.textContent = "開く"; }
+    };
+    el("jdGo").onclick = go;
+    el("jdPass").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  })();
   // はじめての人向けの入れ方ヒント（「わかった」で以後は出さない）
   try { if (!localStorage.getItem("cm_hint_done")) el("firstHint")?.classList.remove("hidden"); } catch {}
   if (el("firstHintClose")) el("firstHintClose").onclick = () => { el("firstHint").classList.add("hidden"); try { localStorage.setItem("cm_hint_done", "1"); } catch {} };

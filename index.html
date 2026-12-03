@@ -4,6 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>クラスマッチ トーナメント</title>
+  <script src="site-config.js"></script>
+  <script>
+    // 開催中の大会があれば、トップページを開いた人をそのまま大会の画面へ（メニューは index.html?menu で表示）
+    (function () {
+      var q = location.search;
+      if (window.CM_DEFAULT && window.CM_DEFAULT.code && !/[?&]menu\b/.test(q)) location.replace("viewer.html" + q + location.hash);
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
   <style>
     body { background:#f1f5f9; }
