@@ -1145,3 +1145,14 @@ body.roleInput:not(.showTree) #eventView #firstHint { display:none !important; }
 .vpName{min-width:6em;} .vpState{font-size:12px;min-width:7em;}
 .vpIn{flex:1;min-width:9em;}
 .chLock{margin-left:8px;font-size:12px;color:#b45309;font-weight:700;}
+/* 入力係: コート画面だけを大きく */
+body.roleInput #setupView, body.roleInput #eventView, body.roleInput #btnShowTree { display:none !important; }
+body.roleInput .inputGuide { font-size:16px; }
+body.roleInput .inputGuide span { font-size:16px; padding:4px 12px; }
+body.roleInput .courtHub .chChip { font-size:20px; padding:12px 18px; min-height:56px; }
+body.roleInput .courtHub .chQ:not(.first) .chQb { opacity:.55; }
+body.roleInput .courtHub .chQ.first { border:3px solid #f59e0b; border-radius:12px; padding:8px; background:#fffbeb; }
+body.roleInput .courtHub .chQb .lgWin { font-size:22px; min-height:72px; flex:1; font-weight:800; }
+body.roleInput .courtHub .chQb .lgDraw { min-height:72px; }
+body.roleInput .courtHub .chQm { font-size:15px; }
+.vpCopy { width:100%; }

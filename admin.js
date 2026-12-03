@@ -127,6 +127,7 @@
   function venueAllowed(m) { return !isInput() || !inputVenue || venueOfM(m) === inputVenue; }
   function applyRole() {
     document.body.classList.toggle("roleInput", isInput());
+    if (isInput() && el("courtHub") && el("inputGuide")) el("inputGuide").after(el("courtHub"));
     el("inputGuide")?.classList.toggle("hidden", !isInput());
     const sp = document.querySelector("header.top h1 span"); if (sp) sp.textContent = isInput() ? (inputVenue ? "入力係・" + inputVenue : "入力係") : "管理";
     if (el("btnShowTree")) el("btnShowTree").onclick = () => {
@@ -664,8 +665,16 @@
         + `<input class="vpIn" type="text" autocomplete="off" maxlength="20" placeholder="${on ? "新しいパスコード" : "パスコード（6文字以上）"}" aria-label="${escapeHtml(v)}のパスコード" />`
         + `<button class="vpSet ${on ? "ghost" : "primary"}">${on ? "変更" : "設定"}</button>`
         + `<button class="vpAuto ghost" title="ランダムに作る">🎲</button>`
+        + (on ? `<button class="vpCopy primary">📋 体育委員に送る文をコピー</button>` : "")
         + (on ? `<button class="vpClear ghost small">無効</button>` : "") + `</div>`;
     }).join("");
+    box.querySelectorAll(".vpCopy").forEach(b => b.onclick = () => {
+      const v = b.closest(".vpRow").dataset.v, l = liveCfg(), p = l?.venuePass?.[v]?.hint, link = liveLink();
+      if (!p || !link) return toast("先に共有とパスコードを設定してください", "warn", 3000);
+      const url = link + "&pc=" + encodeURIComponent(p);
+      const txt = `【${state.tournament.name || "クラスマッチ"}】${v}の体育委員さんへ\n下のリンクを開くと、${v}の結果入力画面になります。\n${url}\n\n使い方: ① 自分のコートを押す ② 試合が終わったら勝ったクラスを押す（点数も入れるときは「点数・招集…」）\nまちがえたら「↩ 元に戻す」。\n※このリンクは生徒全体には送らないでください（パスコード: ${p}）`;
+      copyText(txt, `${v}の体育委員に送る文をコピーしました`);
+    });
     box.querySelectorAll(".vpAuto").forEach(b => b.onclick = () => {
       const abc = "abcdefghjkmnpqrstuvwxyz23456789"; let x = ""; const r = crypto.getRandomValues(new Uint8Array(7)); r.forEach(n => x += abc[n % abc.length]);
       b.closest(".vpRow").querySelector(".vpIn").value = x;
@@ -3971,7 +3980,7 @@
     const total = groups.length ? 3 : Math.max(0, stand.length - 1);
 
     // 1) 結果入力（これからの試合）
-    let h = `<div class="lgSec"><b>✍️ 結果入力</b><small>勝ったクラスをタップで確定（点数は「点数」から）</small><span class="lgCount">残り ${todo.length} 試合</span></div>`;
+    let h = `<div class="lgSec"><b>✍️ 結果入力</b><small>勝ったクラスをタップで確定（点数も入れるときは「点数・招集…」）</small><span class="lgCount">残り ${todo.length} 試合</span></div>`;
     if (!todo.length) h += `<div class="lgEmpty">🎉 全試合が終わりました</div>`;
     h += `<div class="lgTodo">` + todo.slice(0, 8).map(m => {
       const k = matchKey(m), st = m.state === "playing" ? "試合中" : m.state === "calling" ? "招集中" : "";

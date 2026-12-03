@@ -1687,6 +1687,19 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     finally { ok.disabled = false; ok.textContent = "入力画面へ"; }
   };
 
+  // 体育委員用リンク（#…&pc=パスコード）: 開くだけで自分の会場の入力画面へ
+  (function autoScorer() {
+    const pm = /[#&]pc=([^&]+)/.exec(location.hash); if (!pm) return;
+    let pass = ""; try { pass = decodeURIComponent(pm[1]); } catch { return; }
+    el("loadingMsg").textContent = "✍️ 入力画面を開いています…";
+    let n = 0;
+    const go = () => {
+      if (!fbInfo.cfg || !window.FirebaseSync?.connected) { if (++n < 60) return setTimeout(go, 300); return; }
+      el("passIn").value = pass; el("passForm").requestSubmit();
+    };
+    setTimeout(go, 300);
+  })();
+
   // ── 種目の自動切替（掲示用）────────────────────
   const rot = { t0: Date.now(), pausedUntil: 0 };
   function rotSec() { return Math.max(0, Number(prefs.rotate) || 0); }
