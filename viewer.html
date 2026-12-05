@@ -381,6 +381,13 @@ body.side #viewerContent > *{grid-column:1;}
 body.side #myDay{grid-column:2;grid-row:1 / span 5;position:sticky;top:64px;max-height:calc(100vh - 76px);overflow:auto;margin:0;}
 body.side .mdRow{grid-template-columns:1fr;} body.side .mdEv{grid-row:auto;}
 /* 自分のクラス（ヘッダー）とクラス選び */
+.howTo{background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin:8px 0 10px;font-size:14px;color:#1e3a5f;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;}
+.howTo.hidden{display:none;}
+.howTo ol{margin:0;padding:0;list-style:none;counter-reset:h;flex:1 1 260px;display:flex;flex-direction:column;gap:4px;}
+.howTo li{counter-increment:h;display:flex;align-items:flex-start;gap:8px;}
+.howTo li::before{content:counter(h);display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#2563eb;color:#fff;font-weight:800;font-size:12px;flex:none;}
+.howTo button{border:1.5px solid #2563eb;background:#fff;color:#1d4ed8;font-weight:800;border-radius:999px;padding:6px 16px;font-family:inherit;font-size:14px;cursor:pointer;}
+body.signage .howTo, body.room .howTo{display:none !important;}
 .meChip{margin-left:auto;margin-right:10px;border:2px solid #fde047;background:#fef9c3;color:#422006;font-weight:900;font-size:17px;border-radius:999px;padding:5px 14px;white-space:nowrap;font-family:inherit;cursor:pointer;}
 .meChip.empty{background:transparent;color:#fde68a;border-style:dashed;font-weight:700;font-size:14px;}
 .meChip.hidden{display:none;}
@@ -548,6 +555,7 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
 
     <div id="viewerContent" class="hidden">
       <!-- 自分のクラスの今日の予定（全競技まとめ） -->
+      <div id="howTo" class="howTo hidden"><b>使い方</b><ol><li><span>上の<b>「クラスを選ぶ」</b>で自分のクラスを選ぶ</span></li><li><span>自分の<b>出番（時間・場所・あと何試合）</b>がいちばん上に出る</span></li><li><span>種目の名前を押すと、その種目の順位・組み合わせに切り替わる</span></li></ol><button id="howToOk" type="button">わかった</button></div>
       <div id="myDay" class="hidden"></div>
       <!-- 競技タブ（1行・横スクロール） -->
       <div id="eventTabs" class="tabStrip"></div>
@@ -827,8 +835,15 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
     classPickShown = true; openClassPick();
   }
 
+  function paintHowTo() {
+    const h = el("howTo"); if (!h) return;
+    let done = false; try { done = localStorage.getItem("cm_how_done") === "1"; } catch {}
+    h.classList.toggle("hidden", done);
+    el("howToOk").onclick = () => { try { localStorage.setItem("cm_how_done", "1"); } catch {} h.classList.add("hidden"); };
+  }
   function renderAll() {
     if (!state) { showError(); return; }
+    paintHowTo();
     // ?class=2-3 のような短い書き方を、登録されているクラス名（2年3組 など）に合わせる
     if (prefs.team && !allClasses().includes(prefs.team)) {
       const mm = /^(\d+)\D+(\d+)$/.exec(prefs.team);

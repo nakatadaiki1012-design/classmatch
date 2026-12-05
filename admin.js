@@ -1810,7 +1810,20 @@
     document.body.classList.toggle("dayMode", !!on && state.events.length > 0);
     document.querySelectorAll("header.top .nav button").forEach(b => b.classList.remove("on"));
   }
-  const navOn = (id) => el(id)?.classList.add("on");
+  // 画面の上の「この画面でやること」: いま開いているタブに合わせて手順を番号で出す
+  const HOW = {
+    navSetup: ["準備", ["「① 大会」から順に、大会名・クラス・競技を入れる", "「④ 生成・一覧」で組み合わせを作る", "できたら右上の「2 配る」へ"]],
+    navShare: ["配る", ["「生徒・保護者に送る」のリンクをコピーして送る", "「体育委員に送る」の会場ボタンを押して、体育委員に送る", "「モニターで開く」を教室・廊下で開く（使うときだけ）"]],
+    navDay: ["当日", ["天気（晴れ／雨天）を選ぶ", "コートを押すと、結果の入力・まちがいの修正ができる", "下の種目の「開く」で、全試合と順位を確認する"]],
+  };
+  function paintHow(id) {
+    const bar = el("howBar"); if (!bar) return;
+    const h = HOW[id];
+    bar.classList.toggle("hidden", !h || isInput());
+    if (!h) return;
+    bar.innerHTML = `<b class="howT">「${h[0]}」でやること</b>` + h[1].map((t, i) => `<span class="howS"><i>${i + 1}</i>${t}</span>`).join(`<span class="howA">→</span>`);
+  }
+  const navOn = (id) => { el(id)?.classList.add("on"); paintHow(id); };
   if (el("navShare")) el("navShare").onclick = () => { setDayMode(document.body.classList.contains("dayMode")); show("shareView"); navOn("navShare"); };
   if (el("navDay")) el("navDay").onclick = () => {
     if (!state.events.length) { toast("まだ大会がありません。「🔧 準備」で作ってください", "info", 3000); return el("navSetup").click(); }
@@ -2709,10 +2722,15 @@
       : `<div class="chChips wxChips"><button class="chChip wx${wNow === "sun" ? " on" : ""}" data-w="sun">☀ 晴れの予定</button><button class="chChip wx${wNow === "rain" ? " on" : ""}" data-w="rain">☔ 雨天の予定</button><small class="wxNote">${curDay}日目の天気（切り替えると全員の画面が変わります）</small></div>`;
     const chips = (isInput() ? "" : dayChips + wxChips) + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
       + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`;
+    if (isInput() && el("inputSteps")) {
+      const cur = sel ? 2 : 1;
+      el("inputSteps").innerHTML = [["自分のコートを選ぶ", 1], ["試合が終わったら、<b>勝ったクラス</b>を押す", 2], ["まちがえたら、下の「終わった試合」から直す", 3]]
+        .map(([t, n]) => `<li class="${n < cur ? "done" : n === cur ? "now" : ""}"><i>${n < cur ? "✓" : n}</i><div>${t}</div></li>`).join("");
+    }
     let body = "";
     if (isInput() && inputVenue && !courts.length) body = `<div class="chLead">今日は <b>${escapeHtml(inputVenue)}</b> の試合はありません。<br>（雨天のときだけ使う会場は、先生が「雨天の予定」に切り替えると試合が出ます）</div>`;
     else if (!sel) {
-      if (isInput()) body = `<div class="chLead">👆 <b>担当のコート</b>を選んでください。そのコートの試合だけが時間順に並び、ここで結果を入力できます。</div>`;
+      if (isInput()) body = `<div class="chLead">👆 上のボタンから<b>自分のコート</b>を押してください。</div>`;
       else body = `<div class="chTiles">` + courts.map(c => {
         const open = c.list.filter(o => o.m.state !== "final");
         const now = open.find(o => o.m.state === "playing") || open.find(o => o.m.state === "calling");

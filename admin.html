@@ -21,15 +21,16 @@
     </div>
     <span id="liveBadge" class="liveBadge hidden" role="status"></span>
     <nav class="nav">
-      <button id="navDay">🏟 当日</button>
-      <button id="navShare">📤 配る</button>
-      <button id="navSetup">🔧 準備</button>
+      <button id="navSetup"><i class="navNo">1</i>🔧 準備</button>
+      <button id="navShare"><i class="navNo">2</i>📤 配る</button>
+      <button id="navDay"><i class="navNo">3</i>🏟 当日</button>
     </nav>
   </header>
 
   <main class="wrap">
+    <div id="howBar" class="howBar hidden"></div>
     <div id="inputGuide" class="inputGuide hidden">
-      <b>試合が終わったら、勝ったクラスを押す</b>
+      <ol id="inputSteps" class="inSteps"></ol>
       <button id="btnShowTree" class="ghost small">🌳 ツリーも見る</button>
       <button id="btnQuitInput" class="ghost small">入力係をやめる</button>
     </div>
@@ -255,6 +256,7 @@
               <div class="giveHead"><span>3</span><b>教室・廊下のモニターで開く</b><small>開いて最初に出し方を選ぶだけ。あとは触らなくても自動で流れます</small></div>
               <div class="lsRow"><button id="giveScreen" class="primary">📋 モニター用リンクをコピー</button><a id="giveScreenOpen" class="lsOpen" target="_blank" rel="noopener">▶ 開く</a></div>
             </div>
+            <div class="giveSep">▼ ここから下は、必要なときだけ使います</div>
             <div class="giveCard practice">
               <div class="giveHead"><span>🧪</span><b>練習する（デモ）</b><small>本番と同じ組み合わせの「練習用の大会」を別に作ります。練習で入れた結果は本番に入りません</small></div>
               <div id="givePractice"></div>
