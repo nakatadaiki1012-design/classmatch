@@ -125,6 +125,8 @@
   let inputVenue = (() => { try { return localStorage.getItem(VENUE_KEY) || ""; } catch { return ""; } })();
   const venueOfM = (m) => window.CMCore.venueOfCourt(m?.court || "");
   function venueAllowed(m) { return !isInput() || !inputVenue || venueOfM(m) === inputVenue; }
+  // 引き分けを入力できるか: 先生はいつでも可。体育委員は、先生が「引き分けなし」にしていると不可
+  const drawOK = () => !(isInput() && state.tournament.noDraw);
   function applyRole() {
     document.body.classList.toggle("roleInput", isInput());
     if (isInput() && el("courtHub") && el("inputGuide")) el("inputGuide").after(el("courtHub"));
@@ -512,6 +514,11 @@
       if ((rT.weatherTs || 0) > (state.tournament.weatherTs || 0)) { state.tournament.weather = rT.weather || {}; state.tournament.weatherTs = rT.weatherTs; changed = true; }
       else localNewer = true;
     }
+    // 「引き分けなし」の設定も、あとから切り替えた方に合わせる
+    if (!!rT.noDraw !== !!state.tournament.noDraw) {
+      if ((rT.noDrawTs || 0) > (state.tournament.noDrawTs || 0)) { state.tournament.noDraw = !!rT.noDraw; state.tournament.noDrawTs = rT.noDrawTs; changed = true; }
+      else localNewer = true;
+    }
     if (changed) {
       takeSnap();
       // 2人がそれぞれ同じ次の試合へ勝ち上がりを入れた場合、片方が抜けないよう勝者を入れ直す
@@ -686,6 +693,11 @@
       });
     }
     renderPractice();
+    const nd = el("optNoDraw");
+    if (nd) {
+      nd.checked = !!state.tournament.noDraw;
+      nd.onchange = () => { state.tournament.noDraw = nd.checked; state.tournament.noDrawTs = Date.now(); saveState(); renderCourtHub(); toast(nd.checked ? "体育委員の画面から「引き分け」ボタンを消しました" : "体育委員の画面に「引き分け」ボタンを出しました", "success", 3000); };
+    }
     const sl = screenLink();
     if (el("giveScreenOpen")) el("giveScreenOpen").href = sl || "#";
     if (el("giveScreen")) el("giveScreen").onclick = () => copyText(screenLink(), "モニター用リンクをコピーしました");
@@ -2620,7 +2632,7 @@
         const refs = refsOfAdmin(m, o.ev);
         return `<div class="chQ ${m.state}${i === 0 ? " first" : ""}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">
           <div class="chQm">${st}<b>${gl(o.ev)}${m.group ? ` リーグ${m.group}` : ""}${m.isLoserMatch ? " 敗者戦" : ""} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 得点係 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
-          ${ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
+          ${ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg && drawOK() ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
             : `<div class="chWait">${nmS(m, "A")} vs ${nmS(m, "B")}（相手が決まるのを待っています）</div>`}
         </div>`;
       }).join("");
@@ -4089,7 +4101,7 @@
         <div class="lgMeta"><b>第${m.matchNum || "?"}試合</b> 第${m.round}節 <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span> ${escapeHtml(m.court ? m.court + "コート" : "")}${st ? ` <span class="lgSt">${st}</span>` : ""}</div>
         <div class="lgBtns">
           <button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>
-          <button class="lgDraw" data-w="D">引き分け</button>
+          ${drawOK() ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}
           <button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button>
           <button class="lgMore ghost" data-w="S" title="点数を入れる・招集中にする">点数…</button>
         </div></div>`;
@@ -4466,7 +4478,7 @@
     el("mClear").classList.toggle("hidden", m.state !== "final");     // 結果のない試合では「取り消し」を出さない
     paintRefRow(m);
     const league = currentEvent.format === "league";
-    el("mDraw").classList.toggle("hidden", !league);
+    el("mDraw").classList.toggle("hidden", !league || !drawOK());
     el("mDraw").disabled = !ready;
     el("mDraw").classList.toggle("won", !!m.draw);
     el("mWinHint").textContent = m.draw ? "現在: 引き分け（押し直すと変更）" : !ready ? "対戦相手がまだ決まっていません"
@@ -4566,6 +4578,7 @@
     if (!m.teamA && !m.teamB) return;
     const r = readScoreInput();
     if (winner === "D") {                       // 引き分け（リーグ戦のみ）
+      if (!drawOK()) { toast("引き分けは入力できません（勝ったクラスを押してください）", "warn", 3000); return; }
       if (r.ok && r.winner) { toast("点数が同点ではありません", "warn", 3000); el("mScoreOpt").open = true; return; }
       pushUndoState();
       if (r.ok) { m.scoreA = r.a; m.scoreB = r.b; if (r.sets) m.setScores = r.sets; else delete m.setScores; }
