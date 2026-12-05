@@ -283,7 +283,7 @@
         // 相手が未定なら「第○試合の勝者」（どの試合の勝ち上がりかを示す）
         const feeder = !team && matches.find(x => x.nextMatchKey === key && x.nextSlot === side && !x.isBye && x.matchNum);
         const qLbl = side === "A" ? m.qA : m.qB;                 // 2日制: 「リーグA 1位」「①の負け」
-        const label = team ? fit(teamLabel(team), nameMax) : qLbl ? fit(qLbl, nameMax / 0.86) : feeder ? fit(textUnits(`第${feeder.matchNum}試合の勝者`) <= nameMax / 0.86 ? `第${feeder.matchNum}試合の勝者` : `第${feeder.matchNum}勝者`, nameMax / 0.86) : "未定";
+        const label = team ? fit(teamLabel(team), nameMax) : qLbl ? fit(textUnits(qLbl) <= nameMax / 0.86 ? qLbl : qLbl.replace(/^リーグ\s*([A-Z])\s*(\d)位$/, "$1 $2位"), nameMax / 0.86) : feeder ? fit(textUnits(`第${feeder.matchNum}試合の勝者`) <= nameMax / 0.86 ? `第${feeder.matchNum}試合の勝者` : `第${feeder.matchNum}勝者`, nameMax / 0.86) : "未定";
         const nameEl = el("text", { x: x + 11, y: ry + rowH / 2 + 1, class: `bvName ${cls}` + (team ? "" : " tbd"), "font-size": team ? nameFs : fs * 0.86 }, label);
         // 1回戦が不戦勝（シード）で上がってきたクラスに小さく「シード」
         if (team && m.round === 2 && !m.isLoserMatch && textUnits(label) + 2.3 <= (cardW - 22 - ((score != null && score !== "") ? scoreW : 0)) / (nameFs * 1.06)
@@ -304,8 +304,8 @@
           const mineRef = opt.highlightTeam && refs.includes(opt.highlightTeam);
           if (mineRef) g.append(el("path", { d: `M${x + 1} ${ry} H${x + cardW - 1} V${ry + refH - 8} Q${x + cardW - 1} ${ry + refH - 1} ${x + cardW - 8} ${ry + refH - 1} H${x + 8} Q${x + 1} ${ry + refH - 1} ${x + 1} ${ry + refH - 8} Z`, class: "bvMineBg" }));
           const maxU = (cardW - 14) / (capFs * 1.06);
-          let txt = "得点係 " + refs.map(teamLabel).join("・");
-          if (textUnits(txt) > maxU) txt = "得 " + refs.map(teamLabel).join("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
+          let txt = "得点係 " + refs.map(r => teamLabel(r).replace(/^リーグ\s*([A-Z])\s*(\d)位$/, "$1$2位")).join("・");
+          if (textUnits(txt) > maxU) txt = "得 " + refs.map(r => teamLabel(r).replace(/^リーグ\s*([A-Z])\s*(\d)位$/, "$1$2位")).join("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
           g.append(el("text", { x: x + 7, y: ry + refH / 2 + 1, class: "bvRef" + (mineRef ? " mine" : ""), style: `font-size:${capFs}px` }, fit(txt, maxU)));
         }
       }

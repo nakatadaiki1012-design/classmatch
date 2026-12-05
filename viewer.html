@@ -1233,7 +1233,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     if (!ev.refAuto || !m.court) return [];
     const seq = courtSeq(m, ev), i = seq.findIndex(o => o.x === m);
     // 要項の流れ: 得点係 = 同じコートで次に試合をするクラス
-    if (ev.refAuto === "next") { const nx = i >= 0 && seq[i + 1] ? seq[i + 1].x : null; return nx ? [nx.teamA || nx.qA || "次の試合のクラス", nx.teamB || nx.qB || "次の試合のクラス"].filter((v, k, arr) => arr.indexOf(v) === k) : []; }
+    if (ev.refAuto === "next") { const nx = i >= 0 && seq[i + 1] ? seq[i + 1].x : null; return nx ? [nx.teamA || nx.qA || `第${nx.matchNum || "?"}試合`, nx.teamB || nx.qB || `第${nx.matchNum || "?"}試合`].filter((v, k, arr) => arr.indexOf(v) === k) : []; }
     const prev = i > 0 ? seq[i - 1].x : null;
     if (!prev) return [];
     if (prev.state === "final") {

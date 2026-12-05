@@ -1346,7 +1346,8 @@
   const circled = (n) => n <= 20 ? String.fromCharCode(0x2460 + n - 1) : String.fromCharCode(0x3251 + n - 21);
   function kyAt(dateStr, hhmm, addMin) {
     const [y, mo, d] = dateStr.split("-").map(Number), [h, mi] = (hhmm || "09:10").split(":").map(Number);
-    return new Date(y, mo - 1, d, h, mi + addMin, 0, 0).toISOString();
+    // 時刻は日本時間で固定（作る端末の時間帯がちがっても 9:10 は 9:10）
+    return new Date(Date.UTC(y, mo - 1, d, h - 9, mi + addMin, 0, 0)).toISOString();
   }
   function buildTwoDay(cfg) {
     const events = [];
@@ -2549,7 +2550,8 @@
     const chips = (isInput() ? "" : dayChips + wxChips) + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
       + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`;
     let body = "";
-    if (!sel) {
+    if (isInput() && inputVenue && !courts.length) body = `<div class="chLead">今日は <b>${escapeHtml(inputVenue)}</b> の試合はありません。<br>（雨天のときだけ使う会場は、先生が「雨天の予定」に切り替えると試合が出ます）</div>`;
+    else if (!sel) {
       if (isInput()) body = `<div class="chLead">👆 <b>担当のコート</b>を選んでください。そのコートの試合だけが時間順に並び、ここで結果を入力できます。</div>`;
       else body = `<div class="chTiles">` + courts.map(c => {
         const open = c.list.filter(o => o.m.state !== "final");
@@ -2633,7 +2635,14 @@
     el("kyD1").value = state.tournament.days?.[0]?.date || `${y}-12-21`;
     el("kyD2").value = state.tournament.days?.[1]?.date || `${y}-12-22`;
     renderKyGrid(state.tournament.kyNums || null);
-    el("kySample").onclick = () => renderKyGrid(KY_SAMPLE);
+    el("kySample").onclick = () => {
+      // 見本は「1年1組」の形。クラス名の書き方がちがっても（1-1 など）学年と組の数字で合わせる
+      const dig = (c) => { const m = /^(\d+)\D+(\d+)/.exec(c); return m ? m[1] + "-" + m[2] : c; };
+      const nums = {}; let hit = 0;
+      Object.entries(KY_SAMPLE).forEach(([k, tbl]) => { const by = {}; Object.entries(tbl).forEach(([c, n]) => by[dig(c)] = n); nums[k] = {}; kyClasses().forEach(c => { if (by[dig(c)] != null) { nums[k][c] = by[dig(c)]; hit++; } }); });
+      if (!hit) return toast("見本は3学年×8クラス用です。②クラスで 3学年・8クラスにしてから押してください", "warn", 5000);
+      renderKyGrid(nums);
+    };
     el("kyLottery").onclick = () => {
       if (!confirm("各種目の番号を抽選で入れ直します。よろしいですか？")) return;
       const nums = {}; KY_COLS.forEach(c => { const p = shuffle(Array.from({ length: 24 }, (_, i) => i + 1)); nums[c.k] = {}; kyClasses().forEach((cls, i) => nums[c.k][cls] = p[i]); });
@@ -4473,7 +4482,7 @@
     const seq = [];
     state.events.forEach(e => { if (window.CMCore.venueKey(e) !== window.CMCore.venueKey(ev)) return; [...e.matches, ...(e.loserMatches || [])].forEach(x => { if (!x.isBye && x.court === m.court) seq.push(x); }); });
     seq.sort((a, b) => (a.scheduledStart || "").localeCompare(b.scheduledStart || "") || ((+a.matchNum || 0) - (+b.matchNum || 0)));
-    if (ev.refAuto === "next") { const nx = seq[seq.indexOf(m) + 1]; return nx ? [nx.teamA || nx.qA || "次の試合のクラス", nx.teamB || nx.qB || "次の試合のクラス"].filter((v, k, arr) => arr.indexOf(v) === k) : []; }
+    if (ev.refAuto === "next") { const nx = seq[seq.indexOf(m) + 1]; return nx ? [nx.teamA || nx.qA || `第${nx.matchNum || "?"}試合`, nx.teamB || nx.qB || `第${nx.matchNum || "?"}試合`].filter((v, k, arr) => arr.indexOf(v) === k) : []; }
     const prev = seq[seq.indexOf(m) - 1];
     if (!prev) return [];
     if (prev.state === "final") { if (prev.draw || !prev.winner) return []; const l = prev.winner === "A" ? prev.teamB : prev.teamA; return l ? [l] : []; }
