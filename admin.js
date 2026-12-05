@@ -678,9 +678,50 @@
         copyText(venueMsg(v), `${v}の体育委員に送る文をコピーしました。LINEなどに貼って送ってください`);
       });
     }
+    renderPractice();
     const sl = screenLink();
     if (el("giveScreenOpen")) el("giveScreenOpen").href = sl || "#";
     if (el("giveScreen")) el("giveScreen").onclick = () => copyText(screenLink(), "モニター用リンクをコピーしました");
+  }
+  // ── 練習（デモ）: いまの大会をコピーした「練習用の大会」を別の共有コードで作る。本番のデータには書き込まない ──
+  const isPractice = () => /^【練習】/.test(state.tournament.name || "");
+  function practiceLink(extra) { const p = liveCfg()?.practice, cfg = FS?.getConfig(); return p && cfg ? pageDir() + "viewer.html?t=" + p.code + (extra || "") + "#fb=" + FS.encodeConfig(cfg) : ""; }
+  async function makePractice() {
+    const l = liveCfg();
+    if (!liveActive()) return toast("先に共有を開始してください", "warn", 3000);
+    if (!requirePin()) return;
+    await ensureLiveConn();
+    const copy = JSON.parse(JSON.stringify(state));
+    copy.tournament.name = "【練習】" + (state.tournament.name || "クラスマッチ");
+    copy.tournament.updatedAt = new Date().toISOString();
+    delete copy.tournament.liveShare;
+    const p = { code: FS.makeCode(), secret: FS.makeSecret(), pass: {} };
+    await FS.publish(p.code, p.secret, copy);
+    const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+    for (const v of venuesInState()) { let x = ""; crypto.getRandomValues(new Uint8Array(8)).forEach(n => x += abc[n % abc.length]); await FS.setPasscode(p.code, p.secret, x, null, v); p.pass[v] = x; }
+    l.practice = p; saveState();
+  }
+  function renderPractice() {
+    const box = el("givePractice"); if (!box) return;
+    const p = liveCfg()?.practice, vs = p ? Object.keys(p.pass || {}) : [];
+    const sig = p ? p.code + vs.join(",") : "none";
+    if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    if (!p) {
+      box.innerHTML = `<button id="pracMake" class="primary">🧪 練習用の大会を作る</button>`;
+      el("pracMake").onclick = async (e) => { e.target.disabled = true; try { await makePractice(); toast("練習用の大会を作りました。会場のボタンで体育委員に練習用の文を送れます", "success", 4500); } catch (err) { toast("作れませんでした：" + FS.explain(err), "error", 5000); } e.target.disabled = false; renderPractice(); };
+      return;
+    }
+    box.innerHTML = `<div class="small" style="margin-bottom:6px">① 会場のボタンを押して、練習用の文を体育委員に送る　② 体育委員が結果を入れる　③「練習の様子を見る」で届いているか確かめる</div>`
+      + `<div class="giveBtns">` + vs.map(v => `<button class="giveBtn prac" data-v="${escapeHtml(v)}">📋 練習：${escapeHtml(v)}</button>`).join("") + `</div>`
+      + `<div class="lsRow" style="margin-top:8px"><a class="lsOpen" target="_blank" rel="noopener" href="${escapeHtml(practiceLink())}">▶ 練習の様子を見る</a>`
+      + `<a class="lsOpen" target="_blank" rel="noopener" href="${escapeHtml(practiceLink("&mode=screen"))}">▶ 練習用のモニター</a>`
+      + `<button id="pracRedo" class="ghost small">練習をやり直す（結果を消して作り直す）</button><button id="pracEnd" class="ghost small">練習を終わる</button></div>`;
+    box.querySelectorAll(".giveBtn.prac").forEach(b => b.onclick = () => {
+      const v = b.dataset.v;
+      copyText(`【練習】${v}の体育委員さんへ\nこれは練習用です（本番の結果には入りません）。下のリンクを開いて、勝ったクラスを押す練習をしてください。\n${practiceLink()}&pc=${encodeURIComponent(p.pass[v])}\n※本番の日は、別のリンクを送ります`, `練習用（${v}）の文をコピーしました`);
+    });
+    el("pracRedo").onclick = async () => { if (!confirm("練習で入れた結果を消して、練習用の大会を作り直します。前の練習用リンクは使えなくなります。よろしいですか？")) return; try { await makePractice(); toast("練習用の大会を作り直しました。新しい文を送ってください", "success", 4000); } catch (err) { toast("できませんでした：" + FS.explain(err), "error", 5000); } renderPractice(); };
+    el("pracEnd").onclick = () => { if (!confirm("練習を終わります。このボタンを消すだけで、本番の大会はそのままです。よろしいですか？")) return; delete liveCfg().practice; saveState(); renderPractice(); };
   }
   function screenLink() { const l = liveLink(); return l ? l.replace(/(\?t=[^#&]*)/, "$1&mode=screen") : ""; }
   function renderVenuePass() {
@@ -2582,7 +2623,7 @@
         return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>修正</span></button>`;
       }).join("") + `</details>`;
     }
-    if (isInput()) { hub.innerHTML = chips + body; }
+    if (isInput()) { hub.innerHTML = (isPractice() ? `<div class="practiceBar">🧪 練習用です。ここで入れた結果は本番に入りません</div>` : "") + chips + body; }
     else hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
     hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
     hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));

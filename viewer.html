@@ -507,6 +507,8 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
 .spList{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1100px;}
 .spList button{font-size:22px;font-weight:800;padding:14px 22px;min-width:120px;border-radius:12px;border:0;background:#fff;color:#0f172a;cursor:pointer;}
 .spBack{background:none;border:1px solid #64748b;color:#cbd5e1;border-radius:10px;padding:8px 16px;font-size:15px;cursor:pointer;}
+body.practice::before{content:"🧪 練習用の大会です（本番ではありません）";display:block;background:#7c3aed;color:#fff;text-align:center;font-weight:800;padding:4px 8px;font-size:14px;position:relative;z-index:9100;}
+body.practice.room::before{position:fixed;left:0;right:0;bottom:0;}
 </style>
 </head>
 <body>
@@ -823,6 +825,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     el("loadingMsg").classList.add("hidden");
     el("errorMsg").classList.add("hidden");
     showScreenPick();
+    document.body.classList.toggle("practice", /^【練習】/.test(state.tournament?.name || ""));
     el("viewerContent").classList.remove("hidden");
 
     const t = state.tournament || {};
