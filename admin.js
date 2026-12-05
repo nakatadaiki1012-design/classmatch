@@ -433,7 +433,13 @@
   function liveActive() { return !!(FS && liveCfg()?.enabled && liveCfg()?.code && liveCfg()?.secret && FS.getConfig()); }
   const hhmm = (t) => new Date(t).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
 
-  function setLiveStatus(status, msg) { _live.status = status; _live.msg = msg || ""; renderLiveUI(); }
+  // 「送信中…」は一瞬で終わることが多く、出たり消えたりで画面がゆれるので、2秒以上かかったときだけ表示する
+  function setLiveStatus(status, msg) {
+    _live.status = status; _live.msg = msg || "";
+    clearTimeout(_live.sendTimer);
+    if (status === "sending") { _live.sendSince = Date.now(); _live.sendTimer = setTimeout(renderLiveUI, 2100); }
+    renderLiveUI();
+  }
   function scheduleLivePublish(delay = 500) {
     if (!liveActive()) return;
     clearTimeout(_live.timer);
@@ -568,6 +574,7 @@
     else if (!on) { text = "停止中"; cls = "off"; }
     else if (_live.status === "error") { text = "⚠ 送信失敗"; cls = "err"; }
     else if (_live.connected === false) { text = "● オフライン（つながると自動で送信）"; cls = "warn"; }
+    else if (_live.status === "sending" && _live.lastOk && Date.now() - (_live.sendSince || 0) < 2000) { text = `共有中（${hhmm(_live.lastOk)} 送信）`; cls = "ok"; }
     else if (_live.status === "sending") { text = "送信中…"; cls = "warn"; }
     else if (_live.status === "ok") { text = `共有中（${hhmm(_live.lastOk)} 送信）`; cls = "ok"; }
     else { text = "接続中…"; cls = "warn"; }
