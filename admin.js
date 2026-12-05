@@ -652,7 +652,39 @@
     state.events.forEach(ev => [...ev.matches, ...(ev.loserMatches || [])].forEach(m => { if (m.court) set.add(window.CMCore.venueOfCourt(m.court)); }));
     return [...set];
   }
+  function venueMsg(v) {
+    const p = liveCfg()?.venuePass?.[v]?.hint, url = liveLink() + "&pc=" + encodeURIComponent(p);
+    return `【${state.tournament.name || "クラスマッチ"}】${v}の体育委員さんへ\n下のリンクを開くと、${v}の結果入力画面になります。試合が終わったら、勝ったクラスを押してください。\n${url}\n※このリンクはほかの人に送らないでください`;
+  }
+  // 「配る」画面: 会場ごとに1つのボタン。パスコードが未設定なら自動で作ってからコピーする
+  function renderGive() {
+    const box = el("giveVenues"); if (!box) return;
+    const vs = venuesInState(), vp = liveCfg()?.venuePass || {};
+    const sig = vs.join(",") + "|" + vs.map(v => vp[v]?.h ? 1 : 0).join("");
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      box.innerHTML = vs.length ? vs.map(v => `<button class="giveBtn" data-v="${escapeHtml(v)}">📋 ${escapeHtml(v)}</button>`).join("") : `<div class="small">大会を作ると、ここに会場のボタンが並びます</div>`;
+      box.querySelectorAll(".giveBtn").forEach(b => b.onclick = async () => {
+        const v = b.dataset.v, l = liveCfg();
+        if (!liveActive()) return toast("先に共有を開始してください", "warn", 3000);
+        if (!l.venuePass?.[v]?.h) {
+          if (!requirePin()) return;
+          const abc = "abcdefghjkmnpqrstuvwxyz23456789"; let pass = ""; crypto.getRandomValues(new Uint8Array(8)).forEach(n => pass += abc[n % abc.length]);
+          b.disabled = true;
+          try { await ensureLiveConn(); const h = await FS.setPasscode(l.code, l.secret, pass, null, v); l.venuePass = Object.assign({}, l.venuePass, { [v]: { h, hint: pass } }); saveState(); }
+          catch (e) { b.disabled = false; return toast("できませんでした：" + FS.explain(e), "error", 5000); }
+          b.disabled = false;
+        }
+        copyText(venueMsg(v), `${v}の体育委員に送る文をコピーしました。LINEなどに貼って送ってください`);
+      });
+    }
+    const sl = screenLink();
+    if (el("giveScreenOpen")) el("giveScreenOpen").href = sl || "#";
+    if (el("giveScreen")) el("giveScreen").onclick = () => copyText(screenLink(), "モニター用リンクをコピーしました");
+  }
+  function screenLink() { const l = liveLink(); return l ? l.replace(/(\?t=[^#&]*)/, "$1&mode=screen") : ""; }
   function renderVenuePass() {
+    renderGive();
     const box = el("lsVenuePass"); if (!box) return;
     const l = liveCfg() || {}, vp = l.venuePass || {}, vs = venuesInState();
     const sig = vs.join(",") + "|" + JSON.stringify(vp);
@@ -671,9 +703,7 @@
     box.querySelectorAll(".vpCopy").forEach(b => b.onclick = () => {
       const v = b.closest(".vpRow").dataset.v, l = liveCfg(), p = l?.venuePass?.[v]?.hint, link = liveLink();
       if (!p || !link) return toast("先に共有とパスコードを設定してください", "warn", 3000);
-      const url = link + "&pc=" + encodeURIComponent(p);
-      const txt = `【${state.tournament.name || "クラスマッチ"}】${v}の体育委員さんへ\n下のリンクを開くと、${v}の結果入力画面になります。\n${url}\n\n使い方: ① 自分のコートを押す ② 試合が終わったら勝ったクラスを押す（点数も入れるときは「点数・招集…」）\nまちがえたら「↩ 元に戻す」。\n※このリンクは生徒全体には送らないでください（パスコード: ${p}）`;
-      copyText(txt, `${v}の体育委員に送る文をコピーしました`);
+      copyText(venueMsg(v), `${v}の体育委員に送る文をコピーしました`);
     });
     box.querySelectorAll(".vpAuto").forEach(b => b.onclick = () => {
       const abc = "abcdefghjkmnpqrstuvwxyz23456789"; let x = ""; const r = crypto.getRandomValues(new Uint8Array(7)); r.forEach(n => x += abc[n % abc.length]);
@@ -1611,9 +1641,20 @@
   if (el("navSetup")) el("navSetup").onclick = () => {
     syncFormFromState(); updateHeaderMeta();
     bindUiPanel(); bindResultModal();
-    show("setupView");
+    setDayMode(false); renderEvents();
+    show("setupView"); navOn("navSetup");
   };
-  if (el("navShare")) el("navShare").onclick = () => show("shareView");
+  // 当日モード: 作るための道具を隠し、いまのコートと今日の種目だけを出す
+  function setDayMode(on) {
+    document.body.classList.toggle("dayMode", !!on && state.events.length > 0);
+    document.querySelectorAll("header.top .nav button").forEach(b => b.classList.remove("on"));
+  }
+  const navOn = (id) => el(id)?.classList.add("on");
+  if (el("navShare")) el("navShare").onclick = () => { setDayMode(document.body.classList.contains("dayMode")); show("shareView"); navOn("navShare"); };
+  if (el("navDay")) el("navDay").onclick = () => {
+    if (!state.events.length) { toast("まだ大会がありません。「🔧 準備」で作ってください", "info", 3000); return el("navSetup").click(); }
+    setDayMode(true); currentEvent = null; showWizStep(4); renderEvents(); show("setupView"); navOn("navDay");
+  };
   if (el("btnBackToHome")) el("btnBackToHome").onclick = () => { currentEvent = null; selectedMatchKey = null; renderEvents(); show("setupView"); };
 
   // Tabs
@@ -2543,7 +2584,7 @@
     else hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
     hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
     hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));
-    hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderCourtHub(); });
+    hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderEvents(); });
     hub.querySelectorAll(".chT, .chDoneRow").forEach(b => b.onclick = () => openMatchIn(b.dataset.ev, b.dataset.key));
     hub.querySelectorAll(".chQ button").forEach(b => b.onclick = () => {
       const q = b.closest(".chQ"), w = b.dataset.w;
@@ -2636,7 +2677,8 @@
       return;
     }
     hint.textContent = "";
-    const docs = state.events.filter(isActiveEv);   // 競技を入力した順（男子→女子→混合）。その日の天気で使わない種目は出さない
+    const dm = document.body.classList.contains("dayMode"), hd = hubDay();
+    const docs = state.events.filter(isActiveEv).filter(e => !dm || !hd || !e.day || e.day === hd);   // 競技を入力した順（男子→女子→混合）。その日の天気で使わない種目は出さない
     const hidden = state.events.length - docs.length;
     if (hidden) hint.textContent = `${hidden}種目は${state.events.some(e => e.rain === "rain" && !isActiveEv(e)) ? "雨天用" : "晴れ用"}のため表示していません（上の「☀ 晴れの予定／☔ 雨天の予定」で切り替え）`;
     for (const e of docs) {
@@ -4609,6 +4651,7 @@
   renderEvents();
   show("setupView");
   showWizStep(state.events.length ? 4 : 1);
+  if (state.events.length && !isInput()) { setDayMode(true); navOn("navDay"); renderEvents(); } else navOn("navSetup");
   updateHeaderMeta();
   // 先生用リンクで開いた: 同じ大会に参加して、結果を一緒に入力できるようにする
   (function joinFromLink() {

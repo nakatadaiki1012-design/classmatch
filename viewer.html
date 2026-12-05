@@ -498,6 +498,15 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
 .rbPages{display:flex;gap:5px;justify-content:flex-end;margin-top:4px;} .rbPages i{width:10px;height:10px;border-radius:50%;background:#475569;} .rbPages i.me{background:#a16207;} .rbPages i.on{background:#fff;transform:scale(1.3);}
 .mdTap{font-size:12px;opacity:.7;font-weight:400;}
 .ctlRow{justify-content:flex-end;}
+.screenPick{position:fixed;inset:0;z-index:9500;background:#0f172a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;overflow:auto;}
+.screenPick h2{font-size:clamp(22px,3vw,40px);margin:0;}
+.screenPick p{opacity:.7;margin:0;}
+.spCards{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;}
+.spCards button{width:min(300px,86vw);min-height:200px;border-radius:18px;border:0;background:#fff;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;cursor:pointer;}
+.spCards span{font-size:52px;} .spCards b{font-size:26px;} .spCards small{font-size:14px;color:#475569;}
+.spList{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1100px;}
+.spList button{font-size:22px;font-weight:800;padding:14px 22px;min-width:120px;border-radius:12px;border:0;background:#fff;color:#0f172a;cursor:pointer;}
+.spBack{background:none;border:1px solid #64748b;color:#cbd5e1;border-radius:10px;padding:8px 16px;font-size:15px;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -795,6 +804,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
   el("cpSkip").onclick = () => { prefs.teamSkip = true; savePrefs(); el("classPick").classList.add("hidden"); };
   let classPickShown = false;
   function maybeAskClass() {
+    if (isScreenPick) return;
     if (isRoom) return;
     if (classPickShown || prefs.team || prefs.teamSkip || isSignage() || !state) return;
     classPickShown = true; openClassPick();
@@ -812,6 +822,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     if (state.events && window.CMCore?.isActive) state = Object.assign({}, state, { events: state.events.filter(ev => window.CMCore.isActive(ev, state)) });
     el("loadingMsg").classList.add("hidden");
     el("errorMsg").classList.add("hidden");
+    showScreenPick();
     el("viewerContent").classList.remove("hidden");
 
     const t = state.tournament || {};
@@ -1795,8 +1806,12 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
   // ── 教室モード ───────────────────────────────
   // 自分のクラスの帯を上に固定し、いまのコート → 自分の種目 → ほかの種目 → 総合 を順に自動で流す。
   // 画面は触っても反応しない（透明なカバー）。どのページも画面に収まるように縮小・拡大する。
+  const roomSp = (() => { try { return new URLSearchParams(location.search).get("sp") || ""; } catch { return ""; } })();
+  const spKey = (ev) => (ev.sportName || "").replace(/(上位|下位)$/, "") + "|" + (ev.gender || "");
+  const spLabel = (k) => { const [n, g] = k.split("|"); return n + " " + (g === "M" ? "男子" : g === "F" ? "女子" : g === "X" ? "混合" : ""); };
   function roomSeq() {
     const evs = evsToday();
+    if (roomSp) return evs.filter(e => spKey(e) === roomSp).map(e => e.id);      // 1つの種目をずっと表示
     const mine = prefs.team ? myRotationIds().filter(id => evs.some(e => e.id === id)) : [];
     const rest = evs.map(e => e.id).filter(id => !mine.includes(id));
     // 自分の種目は2回に1回はさむ（自分のクラスのことが何度も出る）
@@ -1809,6 +1824,7 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
   let roomI = 0;
   function roomNext() {
     const seq = roomSeq(); if (!seq.length) return;
+    if (seq.length === 1) { rot.t0 = Date.now(); if (currentEventId !== seq[0]) { currentEventId = seq[0]; renderCurrentEvent(); } return; }
     roomI = (Math.max(-1, seq.indexOf(currentEventId)) + 1) % seq.length;
     currentEventId = seq[roomI]; userPickedEvent = true; rot.t0 = Date.now();
     slideTo(() => { renderTabs(); renderCurrentEvent(); });
@@ -1839,7 +1855,11 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     const band = el("roomBand"), t = state?.tournament || {};
     const team = prefs.team;
     let msg = "";
-    if (!team) msg = `<span class="rbMsg">クラスを指定するとここに自分のクラスの予定が出ます（リンクに ?class=2-3 など）</span>`;
+    if (!team) {
+      let total = 0, done = 0, live = 0;
+      evsToday().forEach(ev => evMatches(ev).forEach(m => { total++; if (m.state === "final") done++; if (m.state === "playing") live++; }));
+      msg = `<span class="rbMain">${escapeHtml(roomSp ? spLabel(roomSp) : (t.name || "クラスマッチ"))}</span><span class="rbSub">${roomSp ? "" : `今日 ${done}/${total} 試合終了`}${live ? ` ・ 🔴 試合中 ${live}` : ""}</span>`;
+    }
     else {
       const items = myDayItems();
       const pri = { call: 0, play: 1, next: 2 };
@@ -1867,7 +1887,34 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
     band.innerHTML = `<div class="rbTeam">${team ? escapeHtml(team) : "👀"}</div><div class="rbBody">${msg}</div>`
       + `<div class="rbSide"><div class="rbClock">${hm(Date.now())}</div><div class="rbPages">${roomPages()}</div></div>`;
   }
-  function roomTick() { paintRoomBand(); }
+  function roomTick() {
+    paintRoomBand();
+    const seq = roomSeq();
+    if (seq.length && !seq.includes(currentEventId)) { currentEventId = seq[0]; userPickedEvent = true; renderCurrentEvent(); }
+  }
+  // ── モニター用リンク（?mode=screen）: 最初に出し方を1回選ぶだけ ──
+  const isScreenPick = (() => { try { return new URLSearchParams(location.search).get("mode") === "screen"; } catch { return false; } })();
+  function showScreenPick() {
+    if (!isScreenPick || !state || el("screenPick")) return;
+    const go = (extra) => { const q = new URLSearchParams(location.search); q.set("mode", "room"); Object.entries(extra).forEach(([k, v]) => q.set(k, v)); location.replace(location.pathname + "?" + q.toString() + location.hash); };
+    const box = document.createElement("div"); box.id = "screenPick"; box.className = "screenPick";
+    const home = () => {
+      box.innerHTML = `<h2>このモニターに何を出しますか？</h2><div class="spCards">`
+        + `<button data-k="class"><span>🏫</span><b>教室用</b><small>自分のクラスの出番を大きく出し、全体も自動で流す</small></button>`
+        + `<button data-k="all"><span>🚶</span><b>廊下用</b><small>全部の種目・コート・総合を順番に流す</small></button>`
+        + `<button data-k="sp"><span>🖥</span><b>1つの種目だけ</b><small>その種目のリーグ・トーナメントをずっと表示</small></button></div>`
+        + `<p>選んだあとは触らなくても自動で動きます（画面に触っても変わりません）。</p>`;
+      box.querySelector('[data-k="all"]').onclick = () => go({});
+      box.querySelector('[data-k="class"]').onclick = () => list("どのクラスの教室ですか？", allClasses().map(c => [c, c]), (v) => go({ class: v }));
+      box.querySelector('[data-k="sp"]').onclick = () => list("どの種目を出しますか？", [...new Set((state.events || []).map(spKey))].map(k => [k, spLabel(k)]), (v) => go({ sp: v }));
+    };
+    const list = (ttl, items, cb) => {
+      box.innerHTML = `<h2>${ttl}</h2><div class="spList">` + items.map(([v, l]) => `<button data-v="${escapeHtml(v)}">${escapeHtml(l)}</button>`).join("") + `</div><button class="spBack">← 戻る</button>`;
+      box.querySelectorAll(".spList button").forEach(b => b.onclick = () => cb(b.dataset.v));
+      box.querySelector(".spBack").onclick = home;
+    };
+    home(); document.body.appendChild(box);
+  }
   if (isRoom) {
     document.body.classList.add("room");
     prefs.rotate = new URLSearchParams(location.search).get("rotate") || "12";

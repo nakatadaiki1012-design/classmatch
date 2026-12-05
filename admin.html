@@ -21,8 +21,9 @@
     </div>
     <span id="liveBadge" class="liveBadge hidden" role="status"></span>
     <nav class="nav">
-      <button id="navSetup">⚙ 設定・生成</button>
-      <button id="navShare">🔗 共有</button>
+      <button id="navDay">🏟 当日</button>
+      <button id="navShare">📤 配る</button>
+      <button id="navSetup">🔧 準備</button>
     </nav>
   </header>
 
@@ -228,24 +229,34 @@
 
     <!-- ══════ SHARE ══════ -->
     <section class="card hidden" id="shareView">
-      <h2>🔗 共有</h2>
+      <h2>📤 配る</h2>
 
       <!-- リアルタイム共有（Firebase） -->
       <div class="lsCard" id="lsCard">
         <div class="lsHead"><b>📡 リアルタイム共有</b><span id="lsState" class="lsState">未設定</span></div>
 
         <div id="lsReady" class="hidden">
-          <div class="lsLead">役割ごとに<b>3種類のリンク</b>があります。渡す相手を間違えないよう、色で分けています。</div>
-          <div class="roleCards">
-            <div class="roleCard view">
-              <div class="rcHead"><span class="rcIcon">👀</span><b>見るだけ</b><small>生徒全員・保護者</small></div>
-              <div class="rcCan">結果とトーナメントツリーを見る。<b>入力はできません。</b></div>
+          <div class="give">
+            <div class="giveCard">
+              <div class="giveHead"><span>1</span><b>生徒・保護者に送る</b><small>見るだけ</small></div>
               <div class="lsRow">
                 <input id="lsLink" readonly aria-label="見るだけのリンク" />
                 <button id="lsCopy" class="primary">📋 コピー</button>
                 <a id="lsOpen" class="lsOpen" target="_blank" rel="noopener">▶ 開く</a>
               </div>
             </div>
+            <div class="giveCard">
+              <div class="giveHead"><span>2</span><b>体育委員に送る</b><small>開くと、その会場の入力画面がすぐ出ます</small></div>
+              <div id="giveVenues" class="giveBtns"></div>
+            </div>
+            <div class="giveCard">
+              <div class="giveHead"><span>3</span><b>教室・廊下のモニターで開く</b><small>開いて最初に出し方を選ぶだけ。あとは触らなくても自動で流れます</small></div>
+              <div class="lsRow"><button id="giveScreen" class="primary">📋 モニター用リンクをコピー</button><a id="giveScreenOpen" class="lsOpen" target="_blank" rel="noopener">▶ 開く</a></div>
+            </div>
+          </div>
+          <details class="lsMore" id="lsDetail">
+            <summary>くわしい設定（パスコードの変更・先生用リンク・共有の停止など）</summary>
+          <div class="roleCards">
             <div class="roleCard input">
               <div class="rcHead"><span class="rcIcon">✍️</span><b>体育委員（入力係）</b><small>パスコードで入力</small></div>
               <div class="rcCan">体育委員は<b>上の「見るだけ」リンク</b>を開き、<b>「✍️ 結果を入力する」→ パスコード</b>で入力係になります。結果の入力と招集だけができ、組み合わせ・時間・設定は変えられません。</div>
@@ -292,6 +303,7 @@
               <button id="lsRemove" class="ghost danger small">設定を削除</button>
             </div>
             <div class="small">「共有コードを作り直す」と、これまでのリンクには更新が届かなくなります（新しいリンクを配り直します）。</div>
+          </details>
           </details>
         </div>
 
