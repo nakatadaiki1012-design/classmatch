@@ -158,6 +158,7 @@
         classes: t.classes || [], bracketOrient: t.bracketOrient === "v" ? "v" : "h",
         tickerText: t.tickerText || "", updatedAt: t.updatedAt || "", structTs: t.structTs || 0,
         weather: t.weather || {}, weatherTs: t.weatherTs || 0,
+        noDraw: !!t.noDraw, noDrawTs: t.noDrawTs || 0,     // 体育委員の画面に「引き分け」を出さない設定
         days: t.days || [], mode: t.mode || "",
       },
       events: state.events || [],

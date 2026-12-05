@@ -248,6 +248,8 @@
             <div class="giveCard">
               <div class="giveHead"><span>2</span><b>体育委員に送る</b><small>開くと、その会場の入力画面がすぐ出ます</small></div>
               <div id="giveVenues" class="giveBtns"></div>
+              <label style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;margin-top:12px;cursor:pointer;font-size:14px;text-align:left"><input type="checkbox" id="optUrlOnly" style="width:22px;height:22px;flex:none;margin:0" /> <span><b>URLだけ</b>コピーする（説明の文を付けません。練習用のボタンも同じです）</span></label>
+              <label style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;margin-top:12px;cursor:pointer;font-size:14px;text-align:left"><input type="checkbox" id="optNoDraw" style="width:22px;height:22px;flex:none;margin:0" /> <span><b>引き分けなし</b>にする（体育委員の画面に「引き分け」ボタンを出しません。先生の画面からは入力できます）</span></label>
             </div>
             <div class="giveCard">
               <div class="giveHead"><span>3</span><b>教室・廊下のモニターで開く</b><small>開いて最初に出し方を選ぶだけ。あとは触らなくても自動で流れます</small></div>
@@ -256,6 +258,12 @@
             <div class="giveCard practice">
               <div class="giveHead"><span>🧪</span><b>練習する（デモ）</b><small>本番と同じ組み合わせの「練習用の大会」を別に作ります。練習で入れた結果は本番に入りません</small></div>
               <div id="givePractice"></div>
+            </div>
+            <div class="giveCard">
+              <div class="giveHead"><span>💾</span><b>バックアップとリセット</b><small>いまの組み合わせ・結果を保存しておき、あとで戻せます</small></div>
+              <div class="lsRow"><button id="bkMake" class="primary">💾 いまの状態をバックアップ</button><button id="bkFile" class="ghost small">📂 保存したファイルから戻す</button><input type="file" id="bkFileIn" accept=".json,application/json" style="display:none" /></div>
+              <div id="bkList" style="margin-top:8px"></div>
+              <div class="lsRow" style="margin-top:12px"><button id="bkReset" class="ghost danger small">⚠ 入力した結果をすべて消す（リセット）</button><span class="small">組み合わせ・時間はそのまま残ります。消す前に自動でバックアップを取ります</span></div>
             </div>
           </div>
           <details class="lsMore" id="lsDetail">

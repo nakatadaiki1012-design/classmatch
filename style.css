@@ -1184,3 +1184,7 @@ body.dayMode #eventsHint, body.dayMode .wizGenerate + .small { display:none !imp
 .giveCard.practice { border-color:#7c3aed; background:#faf5ff; }
 .giveBtn.prac { border-color:#7c3aed; background:#f3e8ff; color:#5b21b6; }
 .practiceBar { background:#7c3aed; color:#fff; font-weight:800; text-align:center; border-radius:10px; padding:8px; margin-bottom:10px; }
+/* 共有の状態バッジ: 文字が変わっても幅が変わらないようにして、となりのボタンが動かないようにする */
+.liveBadge { min-width: 14em; text-align: center; box-sizing: border-box; }
+/* 入力係: 状態バッジは画面の右上に浮かせて出す（出たり消えたりしても画面が上下に動かない） */
+body.roleInput #liveBadge { position: fixed; top: 8px; right: 8px; z-index: 9000; min-width: 0; }
