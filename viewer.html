@@ -509,6 +509,20 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
 .spBack{background:none;border:1px solid #64748b;color:#cbd5e1;border-radius:10px;padding:8px 16px;font-size:15px;cursor:pointer;}
 body.practice::before{content:"🧪 練習用の大会です（本番ではありません）";display:block;background:#7c3aed;color:#fff;text-align:center;font-weight:800;padding:4px 8px;font-size:14px;position:relative;z-index:9100;}
 body.practice.room::before{position:fixed;left:0;right:0;bottom:0;}
+
+.lgGridWrap{overflow-x:auto;margin-bottom:8px;}
+.lgGrid{border-collapse:collapse;width:100%;font-size:15px;table-layout:fixed;}
+.lgGrid th,.lgGrid td{border:1px solid var(--border2);padding:6px 3px;text-align:center;white-space:nowrap;overflow:hidden;}
+.lgGrid thead th{background:#f1f5f9;font-size:13px;} .lgGrid tbody th{background:#f1f5f9;font-weight:800;text-align:left;padding-left:8px;}
+.lgGrid th.mine,.lgGrid tr.mine th{background:#fde68a;} .lgGrid tr.mine td{box-shadow:inset 0 2px 0 #f59e0b, inset 0 -2px 0 #f59e0b;}
+.lgGrid td{font-size:20px;font-weight:800;} .lgGrid td small{display:block;font-size:11px;font-weight:600;opacity:.8;}
+.lgGrid td.self{background:#e2e8f0;color:#94a3b8;font-weight:400;}
+.lgGrid td.w{background:#dcfce7;color:#166534;} .lgGrid td.l{background:#fee2e2;color:#991b1b;} .lgGrid td.d{background:#fef9c3;color:#854d0e;}
+.lgGrid td.live{background:#fff7ed;color:#c2410c;font-size:13px;} .lgGrid td.yet{font-size:12px;font-weight:500;color:var(--muted);}
+.lgGrid .sum{width:3em;background:#f8fafc;} .lgGrid td.win{color:#1d4ed8;} .lgGrid td.rk.r1{color:#b45309;background:#fef3c7;} .lgGrid td.rk small{font-size:10px;color:#c2410c;}
+body.signage .lgGrid{font-size:26px;} body.signage .lgGrid thead th{font-size:20px;} body.signage .lgGrid td{font-size:32px;} body.signage .lgGrid td small{font-size:15px;} body.signage .lgGrid td.yet{font-size:18px;} body.signage .lgGrid td.live{font-size:18px;}
+body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.room .lgGridWrap{overflow:visible;}
+.lgGrid thead th:first-child{width:5.6em;} .lgGrid tbody th{font-size:14px;padding-left:5px;} body.signage .lgGrid tbody th{font-size:22px;}
 </style>
 </head>
 <body>
@@ -1653,6 +1667,34 @@ body.practice.room::before{position:fixed;left:0;right:0;bottom:0;}
     const wrap = document.createElement("div");
     wrap.className = "leagueWrap";
     const st = info?.stand || leagueStandings(ev);
+    // 4〜6クラスのリーグ: 1つの星取表（○×）に 勝ち数と順位 をつけて見せる
+    if (st.length && st.length <= 6) {
+      const gms = (ev.matches || []).filter(m => !m.isBye && (group == null || m.group === group));
+      const order = []; gms.forEach(m => [m.teamA, m.teamB].forEach(t => { if (t && !order.includes(t)) order.push(t); }));
+      order.sort((p, q) => p.localeCompare(q, "ja", { numeric: true }));
+      const by = {}; st.forEach(r => by[r.team] = r);
+      const anyD = st.some(r => r.d > 0), started = st.some(r => r.played > 0);
+      const fnd = (p, q) => gms.find(m => (m.teamA === p && m.teamB === q) || (m.teamA === q && m.teamB === p));
+      let t = `<table class="lgGrid"><thead><tr><th></th>${order.map(n => `<th class="${prefs.team === n ? "mine" : ""}">${escapeHtml(n)}</th>`).join("")}<th class="sum">勝</th>${anyD ? `<th class="sum">分</th>` : ""}<th class="sum">順位</th></tr></thead><tbody>`;
+      order.forEach(p => {
+        const r = by[p] || {}, mine = prefs.team === p;
+        t += `<tr class="${mine ? "mine" : ""}"><th>${escapeHtml(p)}</th>`;
+        order.forEach(q => {
+          if (p === q) { t += `<td class="self">＼</td>`; return; }
+          const m = fnd(p, q);
+          if (!m) { t += `<td></td>`; return; }
+          if (m.state === "playing" || m.state === "calling") { t += `<td class="live">${m.state === "playing" ? "試合中" : "招集"}</td>`; return; }
+          if (m.state !== "final") { t += `<td class="yet">${escapeHtml(fmtTime(m.scheduledStart) || "")}</td>`; return; }
+          const home = m.teamA === p, my = home ? m.scoreA : m.scoreB, op = home ? m.scoreB : m.scoreA;
+          const has = my != null && my !== "" && op != null && op !== "";
+          const res = m.draw || (!m.winner && has && Number(my) === Number(op)) ? "d" : m.winner ? ((m.winner === "A") === home ? "w" : "l") : has ? (Number(my) > Number(op) ? "w" : "l") : "";
+          t += `<td class="${res}">${res === "w" ? "○" : res === "l" ? "×" : "△"}${has ? `<small>${my}-${op}</small>` : ""}</td>`;
+        });
+        t += `<td class="sum win">${r.w ?? 0}</td>${anyD ? `<td class="sum">${r.d ?? 0}</td>` : ""}<td class="sum rk r${r.rank}">${started ? r.rank : "-"}${r.lot ? "<small>くじ</small>" : ""}</td></tr>`;
+      });
+      wrap.innerHTML = `<div class="lgGridWrap">${t}</tbody></table></div>`;
+      return wrap;
+    }
     const scored = (ev.matches || []).some(m => m.state === "final" && m.scoreA != null && m.scoreA !== "");
     const total = group != null ? 3 : Math.max(0, st.length - 1);
     let h = `<table class="lgStand"><thead><tr><th>順位</th><th style="text-align:left">クラス</th><th>勝点</th><th>勝</th><th>分</th><th>負</th>`
