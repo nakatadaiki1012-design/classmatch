@@ -666,8 +666,10 @@
     state.events.forEach(ev => [...ev.matches, ...(ev.loserMatches || [])].forEach(m => { if (m.court) set.add(window.CMCore.venueOfCourt(m.court)); }));
     return [...set];
   }
+  const urlOnly = () => { try { return localStorage.getItem("cm_url_only") === "1"; } catch { return false; } };
   function venueMsg(v) {
     const p = liveCfg()?.venuePass?.[v]?.hint, url = liveLink() + "&pc=" + encodeURIComponent(p);
+    if (urlOnly()) return url;
     return `【${state.tournament.name || "クラスマッチ"}】${v}の体育委員さんへ\n下のリンクを開くと、${v}の結果入力画面になります。試合が終わったら、勝ったクラスを押してください。\n${url}\n※このリンクはほかの人に送らないでください`;
   }
   // 「配る」画面: 会場ごとに1つのボタン。パスコードが未設定なら自動で作ってからコピーする
@@ -689,10 +691,13 @@
           catch (e) { b.disabled = false; return toast("できませんでした：" + FS.explain(e), "error", 5000); }
           b.disabled = false;
         }
-        copyText(venueMsg(v), `${v}の体育委員に送る文をコピーしました。LINEなどに貼って送ってください`);
+        copyText(venueMsg(v), urlOnly() ? `${v}の体育委員用のURLをコピーしました` : `${v}の体育委員に送る文をコピーしました。LINEなどに貼って送ってください`);
       });
     }
     renderPractice();
+    renderBackups();
+    const uo = el("optUrlOnly");
+    if (uo) { uo.checked = urlOnly(); uo.onchange = () => { try { localStorage.setItem("cm_url_only", uo.checked ? "1" : "0"); } catch {} toast(uo.checked ? "これからは URL だけをコピーします" : "これからは説明の文つきでコピーします", "success", 2500); }; }
     const nd = el("optNoDraw");
     if (nd) {
       nd.checked = !!state.tournament.noDraw;
@@ -701,6 +706,99 @@
     const sl = screenLink();
     if (el("giveScreenOpen")) el("giveScreenOpen").href = sl || "#";
     if (el("giveScreen")) el("giveScreen").onclick = () => copyText(screenLink(), "モニター用リンクをコピーしました");
+  }
+  // ── バックアップとリセット ──
+  // バックアップはこの端末（ブラウザ）の中に最大6件。ファイルにも保存できる。戻すと、共有中のほかの端末にも反映される
+  const BK_KEY = "cm_backups_v1";
+  const allMatches = (ev) => [...(ev.matches || []), ...(ev.loserMatches || [])];
+  const countResults = (evs) => (evs || []).reduce((n, ev) => n + allMatches(ev).filter(m => m.state === "final" && !m.isBye).length, 0);
+  function loadBackups() { try { const a = JSON.parse(localStorage.getItem(BK_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
+  function storeBackups(list) {
+    while (list.length > 6) list.pop();
+    for (;;) { try { localStorage.setItem(BK_KEY, JSON.stringify(list)); return true; } catch { if (list.length <= 1) return false; list.pop(); } }   // 容量が足りなければ古いものから消す
+  }
+  function makeBackup(label) {
+    const t = state.tournament;
+    const b = { kind: "classmatch-backup", at: Date.now(), label: label || "手動", code: liveCfg()?.code || "", name: t.name || "", n: countResults(state.events),
+      tournament: { classes: t.classes || [], days: t.days || [], weather: t.weather || {}, mode: t.mode || "" }, events: JSON.parse(JSON.stringify(state.events)) };
+    const list = loadBackups(); list.unshift(b);
+    return storeBackups(list) ? b : null;
+  }
+  const bkWhen = (b) => new Date(b.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  function downloadBackup(b) {
+    const d = new Date(b.at), p = (x) => String(x).padStart(2, "0");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: "application/json" }));
+    a.download = `classmatch_backup_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+    a.style.display = "none"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function afterBulkChange() {
+    undoStack.length = 0; try { updateUndoUI(); } catch {}
+    currentEvent = currentEvent ? state.events.find(e => e.id === currentEvent.id) || null : null;
+    saveState();
+    try { renderEvents(); } catch {} try { renderCourtHub(); } catch {}
+    if (currentEvent && !el("eventView").classList.contains("hidden")) { try { renderEventDetail(currentEvent.id); } catch {} }
+    delete el("bkList").dataset.sig; renderBackups();
+  }
+  function restoreBackup(b) {
+    if (!b || !Array.isArray(b.events) || !b.events.length) return toast("このバックアップは読み込めません", "error", 4000);
+    const cur = liveCfg()?.code || "";
+    if (b.code && cur && b.code !== cur && !confirm(`このバックアップは別の大会（${b.name || "名前なし"}）のものです。いまの大会「${state.tournament.name || ""}」の組み合わせ・結果がそれに置き換わります。本当に続けますか？`)) return;
+    if (!requirePin()) return;
+    if (!confirm(`${bkWhen(b)} のバックアップ（結果 ${b.n ?? countResults(b.events)} 件）に戻します。\nいまの状態は、戻す前に自動でバックアップします。\n共有中のほかの端末・生徒の画面にも反映されます。よろしいですか？`)) return;
+    if (!makeBackup("戻す前の状態")) { if (!confirm("いまの状態をバックアップできませんでした（端末の空きが足りません）。それでも戻しますか？")) return; }
+    state.events = JSON.parse(JSON.stringify(b.events));
+    if (b.tournament) { if (b.tournament.classes?.length) state.tournament.classes = b.tournament.classes; if (b.tournament.days?.length) state.tournament.days = b.tournament.days; }
+    afterBulkChange();
+    toast("バックアップの状態に戻しました", "success", 4000);
+  }
+  // 入力した結果をすべて消す。組み合わせ・時間・不戦勝はそのまま
+  function resetAllResults() {
+    const n = countResults(state.events), live = state.events.reduce((k, ev) => k + allMatches(ev).filter(m => m.state === "calling" || m.state === "playing").length, 0);
+    if (!n && !live) return toast("消す結果がありません（まだ1件も入っていません）", "info", 3000);
+    if (!requirePin()) return;
+    if (!confirm(`「${state.tournament.name || "この大会"}」に入力した結果 ${n} 件をすべて消します。\n組み合わせ・時間はそのまま残ります。消す前に自動でバックアップを取るので、あとで戻せます。\n共有中のほかの端末・生徒の画面からも消えます。よろしいですか？`)) return;
+    if (!makeBackup("リセット前")) { if (!confirm("バックアップを取れませんでした（端末の空きが足りません）。バックアップなしで消しますか？")) return; }
+    const keep = currentEvent;
+    for (const ev of state.events) {
+      currentEvent = ev;
+      for (let guard = 0; guard < 5000; guard++) {
+        // 勝ち上がった先から順に取り消す（あとの回戦 → 前の回戦）
+        const fin = allMatches(ev).filter(m => m.state === "final" && !m.isBye);
+        if (!fin.length) break;
+        fin.sort((a, b) => (b.isLoserMatch ? 1 : 0) - (a.isLoserMatch ? 1 : 0) || (b.round || 0) - (a.round || 0));
+        const m = fin[0];
+        clearFinalLocal(m.isLoserMatch ? ev.loserMatches : ev.matches, m); delete m.draw;
+        if (m.state === "final") { m.state = "pending"; m.winner = null; }
+      }
+      allMatches(ev).forEach(m => { if (m.state === "calling" || m.state === "playing") m.state = "pending"; });
+    }
+    currentEvent = keep;
+    afterBulkChange();
+    toast(`結果 ${n} 件を消しました。「バックアップとリセット」からいつでも戻せます`, "success", 5000);
+  }
+  function renderBackups() {
+    const box = el("bkList"); if (!box) return;
+    const list = loadBackups(), sig = list.map(b => b.at).join(",");
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      box.innerHTML = list.length ? list.map((b, i) => `<div class="lsRow" style="margin-top:6px;padding:6px 8px;border:1px solid var(--border,#e2e8f0);border-radius:8px"><span style="flex:1;min-width:180px"><b>${escapeHtml(bkWhen(b))}</b> <span class="small">${escapeHtml(b.label || "")}・結果 ${b.n ?? 0} 件${b.name ? "・" + escapeHtml(b.name) : ""}</span></span><button class="primary small" data-bk="r" data-i="${i}">↩ この状態に戻す</button><button class="ghost small" data-bk="d" data-i="${i}">📥 ファイルに保存</button><button class="ghost small" data-bk="x" data-i="${i}">削除</button></div>`).join("")
+        : `<div class="small">まだバックアップはありません。大事な操作の前に「いまの状態をバックアップ」を押してください</div>`;
+      box.querySelectorAll("button[data-bk]").forEach(btn => btn.onclick = () => {
+        const l = loadBackups(), b = l[+btn.dataset.i]; if (!b) return;
+        if (btn.dataset.bk === "r") restoreBackup(b);
+        else if (btn.dataset.bk === "d") downloadBackup(b);
+        else if (confirm(`${bkWhen(b)} のバックアップを削除しますか？`)) { l.splice(+btn.dataset.i, 1); storeBackups(l); renderBackups(); }
+      });
+    }
+    el("bkMake").onclick = () => { const b = makeBackup("手動"); if (!b) return toast("バックアップできませんでした（端末の空きが足りません）", "error", 5000); renderBackups(); toast(`バックアップしました（結果 ${b.n} 件）`, "success", 3000); };
+    el("bkReset").onclick = resetAllResults;
+    el("bkFile").onclick = () => el("bkFileIn").click();
+    el("bkFileIn").onchange = async (e) => {
+      const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+      try { const b = JSON.parse(await f.text()); if (b.kind !== "classmatch-backup") throw 0; restoreBackup(b); }
+      catch { toast("このファイルはバックアップとして読み込めません", "error", 4000); }
+    };
   }
   // ── 練習（デモ）: いまの大会をコピーした「練習用の大会」を別の共有コードで作る。本番のデータには書き込まない ──
   const isPractice = () => /^【練習】/.test(state.tournament.name || "");
@@ -737,7 +835,9 @@
       + `<button id="pracRedo" class="ghost small">練習をやり直す（結果を消して作り直す）</button><button id="pracEnd" class="ghost small">練習を終わる</button></div>`;
     box.querySelectorAll(".giveBtn.prac").forEach(b => b.onclick = () => {
       const v = b.dataset.v;
-      copyText(`【練習】${v}の体育委員さんへ\nこれは練習用です（本番の結果には入りません）。下のリンクを開いて、勝ったクラスを押す練習をしてください。\n${practiceLink()}&pc=${encodeURIComponent(p.pass[v])}\n※本番の日は、別のリンクを送ります`, `練習用（${v}）の文をコピーしました`);
+      const u = `${practiceLink()}&pc=${encodeURIComponent(p.pass[v])}`;
+      if (urlOnly()) return copyText(u, `練習用（${v}）のURLをコピーしました`);
+      copyText(`【練習】${v}の体育委員さんへ\nこれは練習用です（本番の結果には入りません）。下のリンクを開いて、勝ったクラスを押す練習をしてください。\n${u}\n※本番の日は、別のリンクを送ります`, `練習用（${v}）の文をコピーしました`);
     });
     el("pracRedo").onclick = async () => { if (!confirm("練習で入れた結果を消して、練習用の大会を作り直します。前の練習用リンクは使えなくなります。よろしいですか？")) return; try { await makePractice(); toast("練習用の大会を作り直しました。新しい文を送ってください", "success", 4000); } catch (err) { toast("できませんでした：" + FS.explain(err), "error", 5000); } renderPractice(); };
     el("pracEnd").onclick = () => { if (!confirm("練習を終わります。このボタンを消すだけで、本番の大会はそのままです。よろしいですか？")) return; delete liveCfg().practice; saveState(); renderPractice(); };
