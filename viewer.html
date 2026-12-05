@@ -1675,7 +1675,7 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
       const by = {}; st.forEach(r => by[r.team] = r);
       const anyD = st.some(r => r.d > 0), started = st.some(r => r.played > 0);
       const fnd = (p, q) => gms.find(m => (m.teamA === p && m.teamB === q) || (m.teamA === q && m.teamB === p));
-      let t = `<table class="lgGrid"><thead><tr><th></th>${order.map(n => `<th class="${prefs.team === n ? "mine" : ""}">${escapeHtml(n)}</th>`).join("")}<th class="sum">勝</th>${anyD ? `<th class="sum">分</th>` : ""}<th class="sum">順位</th></tr></thead><tbody>`;
+      let t = `<table class="lgGrid"><thead><tr><th></th>${order.map(n => `<th class="${prefs.team === n ? "mine" : ""}">${escapeHtml(n)}</th>`).join("")}<th class="sum">勝</th>${anyD ? `<th class="sum">分</th>` : ""}<th class="sum">勝点</th><th class="sum">順位</th></tr></thead><tbody>`;
       order.forEach(p => {
         const r = by[p] || {}, mine = prefs.team === p;
         t += `<tr class="${mine ? "mine" : ""}"><th>${escapeHtml(p)}</th>`;
@@ -1690,7 +1690,7 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
           const res = m.draw || (!m.winner && has && Number(my) === Number(op)) ? "d" : m.winner ? ((m.winner === "A") === home ? "w" : "l") : has ? (Number(my) > Number(op) ? "w" : "l") : "";
           t += `<td class="${res}">${res === "w" ? "○" : res === "l" ? "×" : "△"}${has ? `<small>${my}-${op}</small>` : ""}</td>`;
         });
-        t += `<td class="sum win">${r.w ?? 0}</td>${anyD ? `<td class="sum">${r.d ?? 0}</td>` : ""}<td class="sum rk r${r.rank}">${started ? r.rank : "-"}${r.lot ? "<small>くじ</small>" : ""}</td></tr>`;
+        t += `<td class="sum">${r.w ?? 0}</td>${anyD ? `<td class="sum">${r.d ?? 0}</td>` : ""}<td class="sum win">${r.pts ?? 0}</td><td class="sum rk r${r.rank}">${started ? r.rank : "-"}${r.lot ? "<small>くじ</small>" : ""}</td></tr>`;
       });
       wrap.innerHTML = `<div class="lgGridWrap">${t}</tbody></table></div>`;
       return wrap;
