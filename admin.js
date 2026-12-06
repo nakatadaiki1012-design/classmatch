@@ -514,6 +514,11 @@
       if ((rT.weatherTs || 0) > (state.tournament.weatherTs || 0)) { state.tournament.weather = rT.weather || {}; state.tournament.weatherTs = rT.weatherTs; changed = true; }
       else localNewer = true;
     }
+    // 「見せる日」も、あとから切り替えた方に合わせる
+    if (Number(rT.showDay || 0) !== Number(state.tournament.showDay || 0)) {
+      if ((rT.showDayTs || 0) > (state.tournament.showDayTs || 0)) { state.tournament.showDay = Number(rT.showDay || 0); state.tournament.showDayTs = rT.showDayTs; changed = true; }
+      else localNewer = true;
+    }
     // 「引き分けなし」の設定も、あとから切り替えた方に合わせる
     if (!!rT.noDraw !== !!state.tournament.noDraw) {
       if ((rT.noDrawTs || 0) > (state.tournament.noDrawTs || 0)) { state.tournament.noDraw = !!rT.noDraw; state.tournament.noDrawTs = rT.noDrawTs; changed = true; }
@@ -2676,7 +2681,8 @@
   // 2日制: いま見る日（今日の日付で自動。チップで変えられる）
   function hubDay() {
     const days = state.tournament.days; if (!days?.length) return null;
-    try { const v = Number(localStorage.getItem("cm_hub_day")); if (days.some(d => d.n === v)) return v; } catch {}
+    // 先生が「見せる日」を決めていれば、先生・体育委員・生徒の画面すべてがその日になる
+    const sd = Number(state.tournament.showDay); if (sd && days.some(d => d.n === sd)) return sd;
     const today = new Date(); const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const past = days.filter(d => d.date <= ymd); return (past[past.length - 1] || days[0]).n;
   }
@@ -2716,16 +2722,15 @@
     const nmS = (m, sd) => { const t = sd === "A" ? m.teamA : m.teamB; return t ? nm(t) : `<span class="tbdName">${escapeHtml((sd === "A" ? m.qA : m.qB) || "未定")}</span>`; };
     const gl = (ev) => (ev.gender === "F" ? "女子" : ev.gender === "M" ? "男子" : "混合") + (ev.tier === "upper" ? "・上位" : ev.tier === "lower" ? "・下位" : "") + (ev.group ? "" : "");
     const days = state.tournament.days, curDay = hubDay();
-    const dayChips = days?.length ? `<div class="chChips dayChips">` + days.map(d => `<button class="chChip day${d.n === curDay ? " on" : ""}" data-day="${d.n}">${d.n}日目<small>${escapeHtml(d.date.slice(5).replace("-", "/"))}</small></button>`).join("") + `</div>` : "";
+    const dayChips = days?.length ? `<div class="chChips dayChips">` + days.map(d => `<button class="chChip day${d.n === curDay ? " on" : ""}" data-day="${d.n}">${d.n}日目<small>${escapeHtml(d.date.slice(5).replace("-", "/"))}</small></button>`).join("") + `<small class="wxNote">見せる日（切り替えると全員の画面が変わります）</small></div>` : "";
     const wNow = curDay && hasRainPlan() ? window.CMCore.weatherOf(state, curDay) : null;
     const wxChips = !wNow ? "" : isInput() ? `<div class="chLead">${wNow === "rain" ? "☔ " + curDay + "日目は<b>雨天の予定</b>です" : "☀ " + curDay + "日目は晴れの予定です"}</div>`
       : `<div class="chChips wxChips"><button class="chChip wx${wNow === "sun" ? " on" : ""}" data-w="sun">☀ 晴れの予定</button><button class="chChip wx${wNow === "rain" ? " on" : ""}" data-w="rain">☔ 雨天の予定</button><small class="wxNote">${curDay}日目の天気（切り替えると全員の画面が変わります）</small></div>`;
     const chips = (isInput() ? "" : dayChips + wxChips) + `<div class="chChips">${isInput() ? "" : `<button class="chChip${sel ? "" : " on"}" data-k="">すべてのコート</button>`}`
       + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`;
     if (isInput() && el("inputSteps")) {
-      const cur = sel ? 2 : 1;
-      el("inputSteps").innerHTML = [["自分のコートを選ぶ", 1], ["試合が終わったら、<b>勝ったクラス</b>を押す", 2], ["まちがえたら、下の「終わった試合」から直す", 3]]
-        .map(([t, n]) => `<li class="${n < cur ? "done" : n === cur ? "now" : ""}"><i>${n < cur ? "✓" : n}</i><div>${t}</div></li>`).join("");
+      el("inputSteps").innerHTML = [["試合が終わったら、そのコートの<b>勝ったクラス</b>を押す", 1], ["点数も入れるときは「点数・招集…」を押す", 2], ["まちがえたら「ここまでの結果」の行を押して訂正", 3]]
+        .map(([t, n]) => `<li class="${n === 1 ? "now" : ""}"><i>${n}</i><div>${t}</div></li>`).join("");
     }
     let body = "";
     if (isInput() && inputVenue && !courts.length) body = `<div class="chLead">今日は <b>${escapeHtml(inputVenue)}</b> の試合はありません。<br>（雨天のときだけ使う会場は、先生が「雨天の予定」に切り替えると試合が出ます）</div>`;
@@ -2738,8 +2743,10 @@
         const row = (o, kind) => !o ? "" : `<button class="chT ${kind}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(o.m)}"><span class="chTl">${kind === "playing" ? "🔴 試合中" : kind === "calling" ? "📢 招集中" : "次"} <small>${gl(o.ev)} 第${o.m.matchNum || "?"}試合 ${escapeHtml(fmtTime(o.m.scheduledStart) || "")}</small></span><b>${nmS(o.m, "A")} <i>vs</i> ${nmS(o.m, "B")}</b></button>`;
         return `<div class="chTile"><div class="chTh"><b>${escapeHtml(c.court)}</b><small>${escapeHtml(c.sport)}・残り${open.length}試合</small></div>${now ? row(now, now.m.state) : `<div class="chIdle">${open.length ? "空き" : "✅ 終了"}</div>`}${row(nx, "next")}</div>`;
       }).join("") + `</div>`;
-    } else {
-      const c = courts.find(x => x.key === sel);
+    } else body = courtSection(courts.find(x => x.key === sel));
+    // 1つのコートぶんの表示: いまの試合（勝ちボタン）→ 次の試合 → ここまでの結果（押すと訂正）
+    function courtSection(c) {
+      let body = "";
       const open = c.list.filter(o => o.m.state !== "final"), done = c.list.filter(o => o.m.state === "final").reverse();
       body = `<div class="chQueueHead"><b>${escapeHtml(c.court)}</b> ${escapeHtml(c.sport)} <span>残り ${open.length} 試合</span></div>`;
       if (!open.length) body += `<div class="chIdle">🎉 このコートの試合はすべて終わりました</div>`;
@@ -2755,16 +2762,30 @@
         </div>`;
       }).join("");
       if (open.length > 8 && !isInput()) body += `<div class="small chMoreNote">ほか ${open.length - 8} 試合</div>`;
-      if (done.length) body += `<details class="chDone"><summary>終わった試合（${done.length}）— まちがいの修正はここから</summary>` + done.slice(0, 12).map(o => {
+      const doneRow = (o) => {
         const m = o.m, w = m.draw ? "引き分け" : `${nm(m.winner === "A" ? m.teamA : m.teamB)} の勝ち`, sc = m.scoreA != null && m.scoreA !== "" ? ` ${m.scoreA}-${m.scoreB}` : "";
-        return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>修正</span></button>`;
-      }).join("") + `</details>`;
+        return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>訂正</span></button>`;
+      };
+      if (isInput()) {
+        // 体育委員: ここまでの結果を最初から見せる（新しい順）。行を押すと訂正できる
+        body += `<div class="chHist"><div class="chHistH">ここまでの結果（${done.length}）<small>まちがえたら行を押して訂正</small></div>`
+          + (done.length ? done.slice(0, 5).map(doneRow).join("") + (done.length > 5 ? `<details class="chDone"><summary>もっと前の結果（${done.length - 5}）</summary>` + done.slice(5).map(doneRow).join("") + `</details>` : "")
+            : `<div class="chHistNone">まだ結果はありません</div>`) + `</div>`;
+      } else if (done.length) body += `<details class="chDone"><summary>終わった試合（${done.length}）— まちがいの修正はここから</summary>` + done.slice(0, 12).map(doneRow).join("") + `</details>`;
+      return body;
     }
-    if (isInput()) { hub.innerHTML = (isPractice() ? `<div class="practiceBar">🧪 練習用です。ここで入れた結果は本番に入りません</div>` : "") + chips + body; }
+    // 体育委員の画面: コートを選ばせず、担当会場のコートを全部ならべて出す（勝手に選ぶ画面へ戻らない）
+    if (isInput() && courts.length) body = courts.map(c => `<section class="chCourt">${courtSection(c)}</section>`).join("");
+    if (isInput()) { hub.innerHTML = (isPractice() ? `<div class="practiceBar">🧪 練習用です。ここで入れた結果は本番に入りません</div>` : "") + body; }
     else hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
     hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
     hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));
-    hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => { try { localStorage.setItem("cm_hub_day", b.dataset.day); } catch {} setCourtSel(""); renderEvents(); });
+    hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => {
+      const n = Number(b.dataset.day); if (n === hubDay() && Number(state.tournament.showDay) === n) return;
+      state.tournament.showDay = n; state.tournament.showDayTs = Date.now();
+      setCourtSel(""); saveState(); renderEvents();
+      toast(`${n}日目に切り替えました。生徒・体育委員・モニターの画面も${n}日目になります`, "success", 4000);
+    });
     hub.querySelectorAll(".chT, .chDoneRow").forEach(b => b.onclick = () => openMatchIn(b.dataset.ev, b.dataset.key));
     hub.querySelectorAll(".chQ button").forEach(b => b.onclick = () => {
       const q = b.closest(".chQ"), w = b.dataset.w;
@@ -4826,8 +4847,8 @@
       pushUndoState();
       const targetArr = m.isLoserMatch ? currentEvent.loserMatches : currentEvent.matches;
       clearFinalLocal(targetArr, m); delete m.draw;
-      saveState(); renderEventDetail(currentEvent.id); closeResultModal();
-      toast("結果を取り消しました", "info", 5000, [{ label: "↩ 元に戻す", fn: performUndo }]);
+      saveState(); renderEventDetail(currentEvent.id); closeResultModal(); renderCourtHub();
+      toast("結果を取り消しました", "info", 5000, [{ label: "↩ 元に戻す", fn: () => { performUndo(); renderCourtHub(); } }]);
     };
   }
 
