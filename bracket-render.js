@@ -304,8 +304,10 @@
           const mineRef = opt.highlightTeam && refs.includes(opt.highlightTeam);
           if (mineRef) g.append(el("path", { d: `M${x + 1} ${ry} H${x + cardW - 1} V${ry + refH - 8} Q${x + cardW - 1} ${ry + refH - 1} ${x + cardW - 8} ${ry + refH - 1} H${x + 8} Q${x + 1} ${ry + refH - 1} ${x + 1} ${ry + refH - 8} Z`, class: "bvMineBg" }));
           const maxU = (cardW - 14) / (capFs * 1.06);
-          let txt = "得点係 " + refs.map(r => teamLabel(r).replace(/^リーグ\s*([A-Z])\s*(\d)位$/, "$1$2位")).join("・");
-          if (textUnits(txt) > maxU) txt = "得 " + refs.map(r => teamLabel(r).replace(/^リーグ\s*([A-Z])\s*(\d)位$/, "$1$2位")).join("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
+          // 「③の負け・④の負け」は「③④の負け」と短く
+          const refTxt = (sep) => refs.length > 1 && refs.every(r => /^.の負け$/.test(r)) ? refs.map(r => r[0]).join("") + "の負け" : refs.map(r => teamLabel(r).replace(/^リーグ\s*([A-Z])\s*(\d)位$/, "$1$2位")).join(sep);
+          let txt = "得点係 " + refTxt("・");
+          if (textUnits(txt) > maxU) txt = "得 " + refTxt("・");     // 幅が足りなければ短く（「審判」とわかる印は残す）
           g.append(el("text", { x: x + 7, y: ry + refH / 2 + 1, class: "bvRef" + (mineRef ? " mine" : ""), style: `font-size:${capFs}px` }, fit(txt, maxU)));
         }
       }
