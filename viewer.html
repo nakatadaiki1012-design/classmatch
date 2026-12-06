@@ -329,6 +329,11 @@ small{font-size:max(.85em,11.5px);}
   .mdMain{font-size:18px;}
 }
 /* ── 2日制 ── */
+.tabBtn.dayNow{cursor:default;pointer-events:none;}
+.brSwitch{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap;}
+.brSwitch button{font-family:inherit;font-size:16px;font-weight:800;padding:8px 18px;border-radius:999px;border:2px solid #7c3aed;background:#fff;color:#5b21b6;cursor:pointer;}
+.brSwitch button.on{background:#7c3aed;color:#fff;}
+body.signage .brSwitch button{font-size:26px;padding:10px 26px;}
 .tabBtn.dayTab{border-color:#7c3aed;color:#5b21b6;} .tabBtn.dayTab.on{background:#7c3aed;color:#fff;}
 .lgGroupsV{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-bottom:10px;}
 .lgGroupV{border:1.5px solid var(--border);border-radius:12px;padding:6px 8px;background:#fff;}
@@ -836,6 +841,14 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
     classPickShown = true; openClassPick();
   }
 
+  // 本戦／敗者戦のどちらを出しているか（種目ごと）。モニターでは12秒ごとに自動で入れ替える
+  const brView = {}; let brAutoHold = 0;
+  setInterval(() => {
+    if (!state || !isSignage() || Date.now() < brAutoHold) return;
+    const ev = (state.events || []).find(e => e.id === currentEventId);
+    if (!ev || ev.format === "league" || !(ev.loserMatches || []).length) return;
+    brView[ev.id] = brView[ev.id] === "loser" ? "main" : "loser"; renderCurrentEvent();
+  }, 12000);
   function paintHowTo() {
     const h = el("howTo"); if (!h) return;
     let done = false; try { done = localStorage.getItem("cm_how_done") === "1"; } catch {}
@@ -982,7 +995,8 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
   function dayList() { return state?.tournament?.days || null; }
   function viewDay() {
     const days = dayList(); if (!days?.length) return null;
-    if (prefs.day && days.some(d => d.n === Number(prefs.day))) return Number(prefs.day);
+    // 先生が管理画面で決めた「見せる日」に合わせる（生徒側では選ばない）
+    const sd = Number(state?.tournament?.showDay); if (sd && days.some(d => d.n === sd)) return sd;
     const t = new Date(), ymd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
     const past = days.filter(d => d.date <= ymd); return (past[past.length - 1] || days[0]).n;
   }
@@ -1009,13 +1023,9 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
     const days = dayList();
     if (days?.length) {
       const dv = viewDay();
-      days.forEach(d => {
-        const b = document.createElement("button");
-        b.className = "tabBtn dayTab" + (d.n === dv ? " on" : "");
-        b.innerHTML = `${d.n}日目<span class="prog">${escapeHtml(d.date.slice(5).replace("-", "/"))}</span>`;
-        b.onclick = () => { prefs.day = d.n; savePrefs(); userPickedEvent = false; pickDefaultEvent(); renderTabs(); renderCurrentEvent(); renderMyDay(); };
-        tabs.appendChild(b);
-      });
+      // 何日目を見せるかは先生が管理画面で決める。ここでは「いま何日目か」を表示するだけ
+      const d = days.find(x => x.n === dv);
+      if (d) { const b = document.createElement("span"); b.className = "tabBtn dayTab on dayNow"; b.innerHTML = `${d.n}日目<span class="prog">${escapeHtml(d.date.slice(5).replace("-", "/"))}</span>`; tabs.appendChild(b); }
     }
     const events = evsToday();
     if (!events.length) return;
@@ -1184,23 +1194,21 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
     if (info.now.length) bracket.appendChild(nowStrip(info));
 
     const mainMs = (ev.matches||[]).filter(m=>!m.isExhibition);
-    if (mainMs.length) bracket.appendChild(window.BracketView.build(mainMs, bracketOpts(bracket)));
-    if (ev.loserMatches && ev.loserMatches.length > 0) {
-      const lbl = document.createElement("div");
-      lbl.className = "loserLabel";
-      lbl.textContent = "▊ " + (ev.loserLabel || "裏トーナメント");
-      bracket.appendChild(lbl);
-      bracket.appendChild(window.BracketView.build(ev.loserMatches, bracketOpts(bracket)));
+    // 敗者戦があるときは「本戦／敗者戦」を切り替えて1つずつ出す（下までスクロールしなくてよい）
+    const hasL = !!(ev.loserMatches && ev.loserMatches.length > 0), showL = hasL && mainMs.length ? brView[ev.id] === "loser" : hasL;
+    if (hasL && mainMs.length) {
+      const sw = document.createElement("div"); sw.className = "brSwitch";
+      sw.innerHTML = `<button type="button" class="${showL ? "" : "on"}" data-v="main">🏆 本戦トーナメント</button><button type="button" class="${showL ? "on" : ""}" data-v="loser">${escapeHtml(ev.loserLabel || "裏トーナメント")}</button>`;
+      sw.querySelectorAll("button").forEach(b => b.onclick = () => { brView[ev.id] = b.dataset.v; brAutoHold = Date.now() + 60000; renderCurrentEvent(); });
+      bracket.appendChild(sw);
     }
+    const addTree = (opts) => { const ms = showL ? ev.loserMatches : mainMs; if (ms.length) bracket.appendChild(window.BracketView.build(ms, opts)); };
+    addTree(bracketOpts(bracket));
     // 横に広い画面（Chromebookなど）では、まず字を少し小さくしてツリーのまま収める
     if (prefs.view === "auto" && !isSignage() && bracket.scrollWidth > bracket.clientWidth + 4 && window.innerWidth >= 1000) {
       bracket.querySelectorAll("svg.bv, .loserLabel").forEach(e => e.remove());
       const compact = Object.assign(bracketOpts(bracket), { fontSize: 13, minFontPx: 10.5, maxHeight: undefined });
-      if (mainMs.length) bracket.appendChild(window.BracketView.build(mainMs, compact));
-      if (ev.loserMatches && ev.loserMatches.length > 0) {
-        const lbl = document.createElement("div"); lbl.className = "loserLabel"; lbl.textContent = "▊ " + (ev.loserLabel || "裏トーナメント");
-        bracket.appendChild(lbl); bracket.appendChild(window.BracketView.build(ev.loserMatches, compact));
-      }
+      addTree(compact);
     }
     // 「自動」で表が横にはみ出す（＝スマホで大きな大会）なら、読みやすい試合一覧に切り替える
     if (prefs.view === "auto" && !isSignage() && bracket.scrollWidth > bracket.clientWidth + 4) {
