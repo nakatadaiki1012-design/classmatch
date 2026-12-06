@@ -1208,3 +1208,4 @@ header.top .nav button.on .navNo { background:#1e3a5f; color:#fff; }
 .inSteps li.now i { background:#f59e0b; color:#fff; }
 .inSteps li.done i { background:#16a34a; color:#fff; }
 body.roleInput .howBar { display:none !important; }
+.resetRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; padding-top:10px; border-top:1px dashed var(--border,#d8dee9); } body.roleInput .resetRow { display:none !important; }

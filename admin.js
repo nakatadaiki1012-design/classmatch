@@ -777,6 +777,7 @@
     afterBulkChange();
     toast(`結果 ${n} 件を消しました。「バックアップとリセット」からいつでも戻せます`, "success", 5000);
   }
+  if (el("btnResetResults")) el("btnResetResults").onclick = resetAllResults;
   function renderBackups() {
     const box = el("bkList"); if (!box) return;
     const list = loadBackups(), sig = list.map(b => b.at).join(",");
