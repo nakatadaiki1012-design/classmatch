@@ -531,6 +531,7 @@ body.practice.room::before{position:fixed;left:0;right:0;bottom:0;}
 body.signage .lgGrid{font-size:26px;} body.signage .lgGrid thead th{font-size:20px;} body.signage .lgGrid td{font-size:32px;} body.signage .lgGrid td small{font-size:15px;} body.signage .lgGrid td.yet{font-size:18px;} body.signage .lgGrid td.live{font-size:18px;}
 body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.room .lgGridWrap{overflow:visible;}
 .lgGrid thead th:first-child{width:5.6em;} .lgGrid tbody th{font-size:14px;padding-left:5px;} body.signage .lgGrid tbody th{font-size:22px;}
+.lgMoreBtn{display:block;width:100%;margin:10px 0;padding:12px;border-radius:12px;border:1.5px solid var(--border);background:#f8fafc;color:var(--navy);font-weight:800;font-size:15px;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -1127,6 +1128,7 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
     renderPane(shown[0], { title: el("eventTitle"), badge: el("eventStatusBadge"), bracket: el("bracket") });
     if (two) renderPane(shown[1], { title: el("eventTitle2"), badge: el("eventStatusBadge2"), bracket: el("bracket2") });
   }
+  const lgShowAll = {};
   function renderPane(ev, P) {
     P.title.textContent = evLabel(ev);
 
@@ -1157,7 +1159,22 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
     // 自分のクラスの状況は上の「今日の予定」にまとめて出す
 
     if (ev.format === "league") {
+      // スマホなど: 自分のクラスのリーグだけ（表と全試合）を見せる。ボタンでほかのリーグも
+      const myG = prefs.team && !isSignage() ? (ev.matches.find(m => m.group && (m.teamA === prefs.team || m.teamB === prefs.team)) || {}).group : null;
+      if (myG && !lgShowAll[ev.id]) {
+        const sec = document.createElement("div"); sec.className = "lgGroupV mineG";
+        sec.innerHTML = `<div class="lgGhV">リーグ${myG} <b>👤 ${escapeHtml(prefs.team)}</b></div>`;
+        sec.appendChild(buildLeagueHTML(ev, { stand: window.CMCore.standings(ev, myG) }, myG));
+        bracket.appendChild(sec);
+        const sub = Object.assign({}, ev, { matches: ev.matches.filter(m => m.group === myG) });
+        bracket.appendChild(buildMatchList(sub, analyze(sub)));
+        const more = document.createElement("button"); more.type = "button"; more.className = "lgMoreBtn"; more.textContent = "ほかのリーグも見る ▾";
+        more.onclick = () => { lgShowAll[ev.id] = true; renderCurrentEvent(); };
+        bracket.appendChild(more);
+        return;
+      }
       bracket.appendChild(buildLeagueHTML(ev, info));
+      if (myG) { const less = document.createElement("button"); less.type = "button"; less.className = "lgMoreBtn"; less.textContent = `リーグ${myG}（${prefs.team}）だけにする ▴`; less.onclick = () => { lgShowAll[ev.id] = false; renderCurrentEvent(); window.scrollTo({ top: 0 }); }; bracket.insertBefore(less, bracket.lastChild); }
       if (!isRoom) bracket.appendChild(buildMatchList(ev, info));
       return;
     }
