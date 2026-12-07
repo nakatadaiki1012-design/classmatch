@@ -161,6 +161,7 @@
         noDraw: !!t.noDraw, noDrawTs: t.noDrawTs || 0,
         showDay: Number(t.showDay) || 0, showDayTs: t.showDayTs || 0,   // 先生が決めた「見せる日」（0 は日付で自動）     // 体育委員の画面に「引き分け」を出さない設定
         days: t.days || [], mode: t.mode || "",
+        run: t.run === "practice" ? "practice" : "", runTs: t.runTs || 0, practiceClock: t.practiceClock || "", practiceAt: t.practiceAt || 0,
       },
       events: state.events || [],
     };

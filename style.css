@@ -1221,3 +1221,17 @@ body.roleInput .howBar { display:none !important; }
 .chHist .chDoneRow { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; white-space:normal; line-height:1.45; font-size:15px; padding:10px 12px; background:#f8fafc !important; color:#0f172a !important; }
 .chHist .chDoneRow b { color:#0f172a; }
 .chHist .chDoneRow span { float:none; margin-left:auto; flex:none; border:1.5px solid #2563eb; border-radius:999px; padding:2px 12px; background:#fff; }
+/* 練習中／本番 */
+.runSw { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 12px; border-radius:14px; margin-bottom:12px; border:2px solid #16a34a; background:#f0fdf4; }
+.runSw.pr { border-color:#7c3aed; background:repeating-linear-gradient(135deg,#faf5ff 0 16px,#f3e8ff 16px 32px); }
+.runChips { display:flex; gap:6px; }
+.chChip.run { font-size:16px; font-weight:800; padding:8px 16px; }
+.runSw.pr .chChip.run.on { background:#7c3aed; border-color:#7c3aed; color:#fff; }
+.runSw.lv .chChip.run.on { background:#16a34a; border-color:#16a34a; color:#fff; }
+.runClock { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:14px; color:#4c1d95; }
+.runClock b { font-size:22px; font-variant-numeric:tabular-nums; }
+.runClock small, .runNote { font-size:12px; color:#475569; width:100%; }
+.runNote { width:auto; color:#166534; font-weight:700; }
+body.practiceRun header.top { background:repeating-linear-gradient(135deg,#4c1d95 0 18px,#5b21b6 18px 36px) !important; }
+.practiceBar { background:repeating-linear-gradient(135deg,#7c3aed 0 18px,#6d28d9 18px 36px) !important; }
+.runClock input[type=time] { width:auto; max-width:130px; }

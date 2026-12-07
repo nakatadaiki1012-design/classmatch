@@ -519,8 +519,10 @@ body.room tr.mine td{background:#fde68a !important;font-weight:800;}
 .spList{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1100px;}
 .spList button{font-size:22px;font-weight:800;padding:14px 22px;min-width:120px;border-radius:12px;border:0;background:#fff;color:#0f172a;cursor:pointer;}
 .spBack{background:none;border:1px solid #64748b;color:#cbd5e1;border-radius:10px;padding:8px 16px;font-size:15px;cursor:pointer;}
-body.practice::before{content:"🧪 練習用の大会です（本番ではありません）";display:block;background:#7c3aed;color:#fff;text-align:center;font-weight:800;padding:4px 8px;font-size:14px;position:relative;z-index:9100;}
-body.practice.room::before{position:fixed;left:0;right:0;bottom:0;}
+#practiceBar{display:none;background:repeating-linear-gradient(135deg,#7c3aed 0 18px,#6d28d9 18px 36px);color:#fff;text-align:center;font-weight:900;padding:6px 8px;font-size:15px;position:sticky;top:0;z-index:9100;letter-spacing:.05em;}
+body.practice #practiceBar{display:block;}
+body.practice.room #practiceBar{position:fixed;left:0;right:0;bottom:0;top:auto;font-size:clamp(16px,1.6vw,26px);padding:6px;}
+.rbClock small{font-size:.5em;background:#7c3aed;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:middle;}
 
 .lgGridWrap{overflow-x:auto;margin-bottom:8px;}
 .lgGrid{border-collapse:collapse;width:100%;font-size:15px;table-layout:fixed;}
@@ -872,7 +874,8 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
     el("loadingMsg").classList.add("hidden");
     el("errorMsg").classList.add("hidden");
     showScreenPick();
-    document.body.classList.toggle("practice", /^【練習】/.test(state.tournament?.name || ""));
+    document.body.classList.toggle("practice", isPracticeRun());
+    paintPracticeBar();
     el("viewerContent").classList.remove("hidden");
 
     const t = state.tournament || {};
@@ -1259,7 +1262,7 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
     // その競技がまだ始まっていなければ「遅れ」とは言わない
     const started = (state.events || []).some(e => window.CMCore.venueKey(e) === window.CMCore.venueKey(ev) && evMatches(e).some(x => x.state !== "pending" && x.state));
     if (!started) return 0;
-    const d = Math.round((Date.now() - new Date(first.scheduledStart).getTime()) / 60000);
+    const d = Math.round((nowMs() - new Date(first.scheduledStart).getTime()) / 60000);
     // 動いている（試合中・招集中）のに予定時刻を過ぎている、または誰も動いていないのに大きく過ぎている
     return d >= 5 && d <= 360 ? d : 0;
   }
@@ -1277,12 +1280,12 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
   }
   function estStart(m, ev) {
     const sched = m.scheduledStart ? new Date(m.scheduledStart).getTime() : NaN;
-    if (m.state === "playing" || m.state === "calling") return Date.now();
+    if (m.state === "playing" || m.state === "calling") return nowMs();
     const line = courtLine(m, ev), i = line.indexOf(m);
     if (i < 0 || !isFinite(sched)) return sched;
     const started = (state.events || []).some(e => window.CMCore.venueKey(e) === window.CMCore.venueKey(ev) && evMatches(e).some(x => x.state && x.state !== "pending"));
     if (!started) return sched;                                  // まだ始まっていない競技は予定どおり
-    const slot = courtPace(m, ev), now = Date.now(), head = line[0];
+    const slot = courtPace(m, ev), now = nowMs(), head = line[0];
     let t = now, from = 0;
     if (head && head.state === "playing") {
       // 試合中の試合: 始まった時刻（試合中にした時刻）からの経過で残りを見積もる
@@ -1292,6 +1295,22 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
     t += Math.max(0, i - from) * slot;
     if (i === 0) t = now;
     return Math.max(sched, t);
+  }
+  // 入力練習中は、先生が決めた「仮の現在時刻」から時計が進む（予定・遅れ・あと何分の計算に使う）
+  const isPracticeRun = () => state?.tournament?.run === "practice" || /^【練習】/.test(state?.tournament?.name || "");
+  function paintPracticeBar() {
+    let b = el("practiceBar"); if (!b) { b = document.createElement("div"); b.id = "practiceBar"; document.body.prepend(b); }
+    const t = state?.tournament || {};
+    b.innerHTML = `🧪 入力練習中 — 本番の結果ではありません${t.run === "practice" && t.practiceClock ? `　（仮の時刻 ${hm(nowMs())}）` : ""}`;
+  }
+  setInterval(() => { if (state && isPracticeRun()) paintPracticeBar(); }, 15000);
+  function nowMs() {
+    const t = state?.tournament || {};
+    if (t.run !== "practice" || !t.practiceClock || !t.practiceAt) return Date.now();
+    const days = t.days || [], d = days.find(x => x.n === Number(t.showDay)) || days[0];
+    const date = d?.date || new Date(t.practiceAt + 9 * 3600000).toISOString().slice(0, 10);
+    const [y, mo, dd] = date.split("-").map(Number), [h, mi] = t.practiceClock.split(":").map(Number);
+    return Date.UTC(y, mo - 1, dd, h - 9, mi) + (Date.now() + (fbInfo.offset || 0) - t.practiceAt);
   }
   const hm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   function timeHtml(m, ev) {
@@ -1372,7 +1391,7 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
         const mv = Number(it.ev.settings?.moveMinutes) || 0;
         if (it.kind === "next" && mv > 0 && it.ahead <= 3) {
           const go = estStart(m, it.ev) - mv * 60000;
-          if (isFinite(go)) sub += `<span class="mdGo">🏃 <b>${go <= Date.now() + 60000 ? "いますぐ" : hm(go) + "ごろ"}</b> ${escapeHtml(m.court ? m.court + "コート" : "会場")}へ移動を始めよう</span>`;
+          if (isFinite(go)) sub += `<span class="mdGo">🏃 <b>${go <= nowMs() + 60000 ? "いますぐ" : hm(go) + "ごろ"}</b> ${escapeHtml(m.court ? m.court + "コート" : "会場")}へ移動を始めよう</span>`;
         }
       } else {
         main = escapeHtml(it.text || "");
@@ -1985,14 +2004,14 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
         // 要項の流れ: 1つ前の試合の開始時刻に会場へ集合・受付は試合の10分前
         const seqC = courtSeq(m, it.ev), ci = seqC.findIndex(o => o.x === m), prevM = ci > 0 ? seqC[ci - 1] : null;
         const arrive = prevM ? Math.min(estStart(prevM.x, prevM.e), est - 10 * 60000) : est - 10 * 60000;
-        const go = isFinite(arrive) ? `<span class="rbGo">🏃 ${it.kind === "call" || it.kind === "play" || arrive <= Date.now() ? "<b>いますぐ会場へ</b>" : `<b>${hm(arrive)}</b> に会場へ集合`}${it.ref ? "" : "（受付は10分前）"}</span>` : "";
+        const go = isFinite(arrive) ? `<span class="rbGo">🏃 ${it.kind === "call" || it.kind === "play" || arrive <= nowMs() ? "<b>いますぐ会場へ</b>" : `<b>${hm(arrive)}</b> に会場へ集合`}${it.ref ? "" : "（受付は10分前）"}</span>` : "";
         msg = `<span class="rbEv">${escapeHtml(evLabel(it.ev))}</span><span class="rbMain k-${it.kind}">${head}</span><span class="rbSub">${vs} ・ ${timeHtml(m, it.ev)}</span>${go}`
           + (live.length > 1 ? `<span class="rbMore">ほか${live.length - 1}件</span>` : "");
       }
     }
     band.className = "roomBand" + (team ? "" : " noTeam");
     band.innerHTML = `<div class="rbTeam">${team ? escapeHtml(team) : "👀"}</div><div class="rbBody">${msg}</div>`
-      + `<div class="rbSide"><div class="rbClock">${hm(Date.now())}</div><div class="rbPages">${roomPages()}</div></div>`;
+      + `<div class="rbSide"><div class="rbClock">${isPracticeRun() ? "<small>仮</small>" : ""}${hm(nowMs())}</div><div class="rbPages">${roomPages()}</div></div>`;
   }
   function roomTick() {
     paintRoomBand();

@@ -514,6 +514,11 @@
       if ((rT.weatherTs || 0) > (state.tournament.weatherTs || 0)) { state.tournament.weather = rT.weather || {}; state.tournament.weatherTs = rT.weatherTs; changed = true; }
       else localNewer = true;
     }
+    // 練習中／本番 と 仮の時刻 も、あとから切り替えた方に合わせる
+    if ((rT.run || "") !== (state.tournament.run || "") || (rT.practiceAt || 0) !== (state.tournament.practiceAt || 0)) {
+      if ((rT.runTs || 0) > (state.tournament.runTs || 0)) { Object.assign(state.tournament, { run: rT.run || "", runTs: rT.runTs, practiceClock: rT.practiceClock || "", practiceAt: rT.practiceAt || 0 }); changed = true; applyRunBadge(); }
+      else localNewer = true;
+    }
     // 「見せる日」も、あとから切り替えた方に合わせる
     if (Number(rT.showDay || 0) !== Number(state.tournament.showDay || 0)) {
       if ((rT.showDayTs || 0) > (state.tournament.showDayTs || 0)) { state.tournament.showDay = Number(rT.showDay || 0); state.tournament.showDayTs = rT.showDayTs; changed = true; }
@@ -807,7 +812,7 @@
     };
   }
   // ── 練習（デモ）: いまの大会をコピーした「練習用の大会」を別の共有コードで作る。本番のデータには書き込まない ──
-  const isPractice = () => /^【練習】/.test(state.tournament.name || "");
+  const isPractice = () => state.tournament.run === "practice" || /^【練習】/.test(state.tournament.name || "");
   function practiceLink(extra) { const p = liveCfg()?.practice, cfg = FS?.getConfig(); return p && cfg ? pageDir() + "viewer.html?t=" + p.code + (extra || "") + "#fb=" + FS.encodeConfig(cfg) : ""; }
   async function makePractice() {
     const l = liveCfg();
@@ -848,6 +853,57 @@
     el("pracRedo").onclick = async () => { if (!confirm("練習で入れた結果を消して、練習用の大会を作り直します。前の練習用リンクは使えなくなります。よろしいですか？")) return; try { await makePractice(); toast("練習用の大会を作り直しました。新しい文を送ってください", "success", 4000); } catch (err) { toast("できませんでした：" + FS.explain(err), "error", 5000); } renderPractice(); };
     el("pracEnd").onclick = () => { if (!confirm("練習を終わります。このボタンを消すだけで、本番の大会はそのままです。よろしいですか？")) return; delete liveCfg().practice; saveState(); renderPractice(); };
   }
+  // ── 練習中／本番 の切り替え（管理画面「当日」のいちばん上）──
+  const jstHM = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(11, 16);
+  function practiceNow() {
+    const t = state.tournament;
+    if (t.run !== "practice" || !t.practiceClock || !t.practiceAt) return Date.now();
+    const days = t.days || [], d = days.find(x => x.n === hubDay()) || days[0];
+    const date = d?.date || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    const [y, mo, dd] = date.split("-").map(Number), [h, mi] = t.practiceClock.split(":").map(Number);
+    return Date.UTC(y, mo - 1, dd, h - 9, mi) + (Date.now() - t.practiceAt);
+  }
+  function applyRunBadge() {
+    document.body.classList.toggle("practiceRun", isPractice());
+    const sp = document.querySelector("header.top h1 span");
+    if (sp && !isInput()) sp.textContent = isPractice() ? "管理（入力練習中）" : "管理";
+  }
+  function runSwitchHTML() {
+    const pr = state.tournament.run === "practice";
+    return `<div class="runSw ${pr ? "pr" : "lv"}"><div class="runChips">`
+      + `<button class="chChip run${pr ? " on" : ""}" data-run="practice">🧪 入力練習中</button>`
+      + `<button class="chChip run${pr ? "" : " on"}" data-run="live">🎌 本番</button></div>`
+      + (pr ? `<div class="runClock">仮の時刻 <b>${jstHM(practiceNow())}</b>`
+        + `<input type="time" id="runClockIn" value="${escapeHtml(state.tournament.practiceClock || "09:10")}" step="300"><button class="ghost small" id="runClockSet">この時刻から進める</button>`
+        + `<small>生徒・体育委員・モニターの時計がこの時刻から進みます</small></div>`
+        : `<div class="runNote">本番中です。生徒・体育委員・モニターは本当の時刻で動きます</div>`) + `</div>`;
+  }
+  function setRun(run, clock) {
+    const t = state.tournament;
+    t.run = run === "practice" ? "practice" : ""; t.runTs = Date.now();
+    if (t.run) { t.practiceClock = clock || t.practiceClock || "09:10"; t.practiceAt = Date.now(); } else { t.practiceClock = ""; t.practiceAt = 0; }
+    saveState(); applyRunBadge(); renderEvents();
+  }
+  function bindRunSwitch(hub) {
+    hub.querySelectorAll(".chChip.run").forEach(b => b.onclick = () => {
+      const want = b.dataset.run, pr = state.tournament.run === "practice";
+      if ((want === "practice") === pr) return;
+      if (want === "practice") {
+        if (!confirm("「入力練習中」にします。\n生徒・体育委員・モニターの画面に「入力練習中」と出て、時計は仮の時刻（はじめは 9:10）から進みます。\nよろしいですか？")) return;
+        setRun("practice", "09:10");
+        toast("🧪 入力練習中にしました。体育委員と練習できます", "success", 4000);
+      } else {
+        const n = countResults(state.events);
+        if (!confirm(`「本番」にします。生徒・体育委員・モニターの「入力練習中」の表示が消え、本当の時刻で動きます。${n ? `\n\n練習で入れた結果が ${n} 件あります。次の画面で消すかどうか選べます。` : ""}\nよろしいですか？`)) return;
+        setRun("live");
+        if (n && confirm(`練習で入れた結果 ${n} 件を消して、まっさらな状態で本番を始めますか？\n（消す前に自動でバックアップを取ります）\n\n「キャンセル」を押すと、結果は残したまま本番になります。`)) resetAllResults();
+        toast("🎌 本番にしました", "success", 4000);
+      }
+    });
+    const set = hub.querySelector("#runClockSet");
+    if (set) set.onclick = () => { const v = hub.querySelector("#runClockIn").value; if (!/^\d\d:\d\d$/.test(v)) return; setRun("practice", v); toast(`仮の時刻を ${v} にしました。ここから時計が進みます`, "success", 3000); };
+  }
+  setInterval(() => { if (isPractice() && !isInput()) { const c = document.querySelector(".runClock b"); if (c) c.textContent = jstHM(practiceNow()); } }, 20000);
   function screenLink() { const l = liveLink(); return l ? l.replace(/(\?t=[^#&]*)/, "$1&mode=screen") : ""; }
   function renderVenuePass() {
     renderGive();
@@ -2777,9 +2833,10 @@
     }
     // 体育委員の画面: コートを選ばせず、担当会場のコートを全部ならべて出す（勝手に選ぶ画面へ戻らない）
     if (isInput() && courts.length) body = courts.map(c => `<section class="chCourt">${courtSection(c)}</section>`).join("");
-    if (isInput()) { hub.innerHTML = (isPractice() ? `<div class="practiceBar">🧪 練習用です。ここで入れた結果は本番に入りません</div>` : "") + body; }
-    else hub.innerHTML = `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
-    hub.querySelectorAll(".chChip:not(.day):not(.wx)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
+    if (isInput()) { hub.innerHTML = (isPractice() ? `<div class="practiceBar">🧪 入力練習中 — ここで入れた結果は練習です${state.tournament.practiceClock ? `（仮の時刻 ${jstHM(practiceNow())}）` : ""}</div>` : "") + body; }
+    else hub.innerHTML = runSwitchHTML() + `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
+    bindRunSwitch(hub);
+    hub.querySelectorAll(".chChip:not(.day):not(.wx):not(.run)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
     hub.querySelectorAll(".chChip.wx").forEach(b => b.onclick = () => setWeather(curDay, b.dataset.w));
     hub.querySelectorAll(".chChip.day").forEach(b => b.onclick = () => {
       const n = Number(b.dataset.day); if (n === hubDay() && Number(state.tournament.showDay) === n) return;
@@ -4862,6 +4919,7 @@
   show("setupView");
   showWizStep(state.events.length ? 4 : 1);
   if (state.events.length && !isInput()) { setDayMode(true); navOn("navDay"); renderEvents(); } else navOn("navSetup");
+  applyRunBadge();
   updateHeaderMeta();
   // 先生用リンクで開いた: 同じ大会に参加して、結果を一緒に入力できるようにする
   (function joinFromLink() {
