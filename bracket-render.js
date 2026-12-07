@@ -10,8 +10,10 @@
     .bv .hn { font-weight: 800; fill: #1e3a5f; }
     .bv .ht { font-weight: 600; fill: #2563eb; }
     .bv .hc { font-weight: 800; fill: #047857; }
-    .bvHead { font-size: 12px; font-weight: 700; fill: #475569; letter-spacing: 1px; }
-    .bvHead.final { fill: #b45309; }
+    .bvHead { font-size: 12px; font-weight: 800; fill: #475569; letter-spacing: 1px; }
+    .bvHead.final { fill: #fff; } .bvHead.semi { fill: #9a3412; }
+    .bvHeadBg { fill: #f1f5f9; } .bvHeadBg.final { fill: #d97706; } .bvHeadBg.semi { fill: #ffedd5; stroke: #fdba74; stroke-width: 1.2; }
+
     .bvLine { fill: none; stroke: #cbd5e1; stroke-width: 1.8; }
     .bvLine.win { stroke: #16a34a; stroke-width: 3; }
     .bvBox { fill: #fff; stroke: #94a3b8; stroke-width: 1.5; }
@@ -47,7 +49,11 @@
     .bvTagTxt { font-size: 9px; font-weight: 800; fill: #fff; }
     .bvChampBg { fill: #fef3c7; stroke: #f59e0b; stroke-width: 1.5; }
     .bvChamp { font-size: 13px; font-weight: 900; fill: #92400e; }
-  `;
+      .bvCard.stg-final .bvBox { stroke: #d97706; stroke-width: 3.4; }
+    .bvCard.stg-final .bvHdr { fill: #fde68a; }
+    .bvCard.stg-semi .bvBox { stroke: #fb923c; stroke-width: 2.4; }
+    .bvCard.stg-semi .bvHdr { fill: #ffedd5; }
+`;
 
 
   const keyOf = (m) => `${m.isLoserMatch ? "L" : "R"}${m.round}-${m.slot}`;
@@ -111,6 +117,7 @@
     if (!matches.length) return el("svg", { width: 0, height: 0 });
 
     const rounds = Math.max(...matches.map(m => m.round));
+    const isL = matches.some(m => m.isLoserMatch);          // 敗者戦は「決勝・準決勝」の色をつけない
     const byKey = {};
     matches.forEach(m => (byKey[keyOf(m)] = m));
     const r1 = matches.filter(m => m.round === 1);
@@ -194,7 +201,15 @@
     // ── 回戦名 ─────────────────────────────────────
     for (let d = 0; d < depth; d++) {
       const r = roundAtDepth(d);
-      const cls = "bvHead" + (r === rounds ? " final" : "");
+      const stg = isL ? "" : r === rounds ? " final" : r === rounds - 1 ? " semi" : "";
+      const cls = "bvHead" + stg;
+      const nmR = isL ? (rounds === 1 ? "敗者戦" : roundName(r, rounds)) : (r === rounds ? "🏆 " : "") + roundName(r, rounds);
+      const bw = textUnits(nmR) * headFs * 1.1 + 22, bh = headFs * 1.7;
+      if (V) gCards.append(el("rect", { x: pad - 6, y: pad + vRow(d) * rowStep + boxH / 2 - bh / 2, width: bw, height: bh, rx: bh / 2, class: "bvHeadBg" + stg }));
+      else gCards.append(el("rect", { x: pad + d * colW + cardW / 2 - bw / 2, y: headH * 0.5 - bh / 2, width: bw, height: bh, rx: bh / 2, class: "bvHeadBg" + stg }));
+      if (V) gCards.append(el("text", { x: pad + 5, y: pad + vRow(d) * rowStep + boxH / 2, class: cls, style: `font-size:${headFs}px` }, nmR));
+      else gCards.append(el("text", { x: pad + d * colW + cardW / 2, y: headH * 0.5, "text-anchor": "middle", class: cls, style: `font-size:${headFs}px` }, nmR));
+      continue;
       if (V) gCards.append(el("text", { x: pad, y: pad + vRow(d) * rowStep + boxH / 2, class: cls, style: `font-size:${headFs}px` }, roundName(r, rounds)));
       else gCards.append(el("text", { x: pad + d * colW + cardW / 2, y: headH * 0.5, "text-anchor": "middle", class: cls, style: `font-size:${headFs}px` }, roundName(r, rounds)));
     }
@@ -255,7 +270,8 @@
       const live = opt.isLive ? opt.isLive(m) : false;
       const tagKind = st === "calling" ? "calling" : (live || st === "playing") ? "playing" : null;
       const tbd = !(m.teamA && m.teamB) && st !== "final";
-      const g = el("g", { class: `bvCard st-${st}` + (live ? " live" : "") + (tbd ? " tbd" : "") + (opt.selectedKey === key ? " sel" : ""), "data-key": key });
+      const stgC = isL ? "" : m.round === rounds ? " stg-final" : m.round === rounds - 1 ? " stg-semi" : "";
+      const g = el("g", { class: `bvCard st-${st}` + stgC + (live ? " live" : "") + (tbd ? " tbd" : "") + (opt.selectedKey === key ? " sel" : ""), "data-key": key });
       g.append(el("rect", { x, y, width: cardW, height: boxH, rx: 8, class: "bvBox" }));
       // 見出し帯（試合番号・時刻・コート、右端に状態）
       g.append(el("path", { d: `M${x + 1} ${y + capRow} V${y + 8} Q${x + 1} ${y + 1} ${x + 8} ${y + 1} H${x + cardW - 8} Q${x + cardW - 1} ${y + 1} ${x + cardW - 1} ${y + 8} V${y + capRow} Z`, class: "bvHdr" }));
