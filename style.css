@@ -1235,3 +1235,24 @@ body.roleInput .howBar { display:none !important; }
 body.practiceRun header.top { background:repeating-linear-gradient(135deg,#4c1d95 0 18px,#5b21b6 18px 36px) !important; }
 .practiceBar { background:repeating-linear-gradient(135deg,#7c3aed 0 18px,#6d28d9 18px 36px) !important; }
 .runClock input[type=time] { width:auto; max-width:130px; }
+/* 当日: ラベルつきの3つのまとまり */
+.daySec { border:1.5px solid var(--border,#d8dee9); border-radius:14px; padding:12px 14px; margin-bottom:14px; background:#fff; }
+.daySec h3, .evListH { margin:0 0 10px; font-size:18px; color:#1e3a5f; }
+.daySec h3 small, .evListH small { font-size:12px; font-weight:500; color:#64748b; margin-left:6px; }
+.daySec.ts { border:2px solid #16a34a; }
+.daySec.ts.pr { border-color:#7c3aed; background:repeating-linear-gradient(135deg,#faf5ff 0 16px,#f3e8ff 16px 32px); }
+.tsRow { display:grid; grid-template-columns:6.5em auto 1fr; align-items:center; gap:6px 10px; padding:6px 0; border-top:1px dashed #e2e8f0; }
+.tsRow:first-of-type { border-top:0; }
+.tsLbl { font-weight:900; color:#334155; font-size:15px; }
+.tsCtl { display:flex; flex-wrap:wrap; gap:6px; }
+.tsCtl .chChip { margin:0; }
+.tsNote { font-size:13px; color:#475569; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.tsNote b { font-size:20px; color:#5b21b6; } .tsNote input[type=time] { width:auto; max-width:120px; }
+.daySec.ts:not(.pr) .chChip.run.on { background:#16a34a; border-color:#16a34a; color:#fff; }
+.daySec.ts.pr .chChip.run.on { background:#7c3aed; border-color:#7c3aed; color:#fff; }
+.chTh[data-k] { cursor:pointer; position:relative; }
+.chTh[data-k]::after { content:"入力 ▸"; position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:12px; font-weight:800; background:#fff; color:#1e3a5f; border-radius:999px; padding:2px 8px; }
+.chChip.backAll { font-weight:800; }
+@media (max-width:600px){ .tsRow { grid-template-columns:5em 1fr; } .tsNote { grid-column:1 / -1; } }
+.chTh[data-k] { padding-right:64px !important; }
+@media (max-width:600px){ .tsCtl { flex-wrap:nowrap; } .tsCtl .chChip { padding:6px 10px; font-size:14px; } }
