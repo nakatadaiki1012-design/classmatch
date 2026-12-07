@@ -542,6 +542,11 @@ body.room .lgGroupsV{grid-template-columns:repeat(3,600px) !important;} body.roo
 .tierHead{margin:18px 0 8px;padding:8px 12px;border-radius:10px;background:var(--navy,#1e3a5f);color:#fff;font-weight:800;font-size:17px;}
 .tierHead:first-child{margin-top:0;}
 body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;} body.signage .lgGrid thead th.sum{font-size:17px;} body.signage .lgGrid .sum{width:54px;} body.signage .lgGrid thead th:first-child{width:96px;} body.signage .lgGrid td.gd{font-size:24px;}
+#myDay.closed{padding:4px 8px;border-width:1.5px;}
+.mdToggle{width:100%;background:none;border:0;padding:4px 2px;cursor:pointer;text-align:left;font:inherit;font-weight:900;font-size:14px;color:#854d0e;justify-content:flex-start;gap:10px;flex-wrap:nowrap;}
+.mdToggle .mdPeek{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#334155;font-size:13px;}
+.mdToggle .mdTap{margin-left:auto;white-space:nowrap;color:#1d4ed8;opacity:1;font-weight:700;}
+body.side #myDay.closed{position:static;}
 </style>
 </head>
 <body>
@@ -566,7 +571,7 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
 
     <div id="viewerContent" class="hidden">
       <!-- 自分のクラスの今日の予定（全競技まとめ） -->
-      <div id="howTo" class="howTo hidden"><b>使い方</b><ol><li><span>上の<b>「クラスを選ぶ」</b>で自分のクラスを選ぶ</span></li><li><span>自分の<b>出番（時間・場所・あと何試合）</b>がいちばん上に出る</span></li><li><span>種目の名前を押すと、その種目の順位・組み合わせに切り替わる</span></li></ol><button id="howToOk" type="button">わかった</button></div>
+      <div id="howTo" class="howTo hidden"><b>使い方</b><ol><li><span>上の<b>「クラスを選ぶ」</b>で自分のクラスを選ぶ</span></li><li><span>自分の<b>出番（時間・場所・あと何試合）</b>は「予定」の行を押すと見られる</span></li><li><span>種目の名前を押すと、その種目の順位・組み合わせに切り替わる</span></li></ol><button id="howToOk" type="button">わかった</button></div>
       <div id="myDay" class="hidden"></div>
       <!-- 競技タブ（1行・横スクロール） -->
       <div id="eventTabs" class="tabStrip"></div>
@@ -1400,9 +1405,14 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
       return `<button class="mdRow k-${it.kind}${it.ref ? " ref" : ""}${it.ev.id === currentEventId ? " cur" : ""}" data-ev="${escapeHtml(it.ev.id)}"><span class="mdEv">${lbl}</span><span class="mdMain">${main}</span>${sub ? `<span class="mdSub">${sub}</span>` : ""}</button>`;
     };
     const alertOn = notifyState() === "on";
-    box.innerHTML = `<div class="mdHead"><span>👤 ${nw(prefs.team)} の今日の予定</span>`
-      + `<small class="mdTap">押すとその種目へ</small></div>`
-      + items.map(row).join("");
+    // ふだんは1行だけ（いちばん近い出番）。押すと全部ひらく
+    const open = !!prefs.mdOpen, top = items.find(it => it.m && it.kind !== "done") || items[0];
+    const peek = top && top.m ? `${escapeHtml(evLabel(top.ev))} ${top.kind === "call" ? "📢 招集中" : top.kind === "play" ? "🔴 試合中" : top.ahead === 0 ? "⏭ 次" : `あと${top.ahead}試合`}${top.ref ? "（得点係）" : ""}` : escapeHtml(top?.text || "");
+    box.classList.toggle("closed", !open);
+    box.innerHTML = `<button type="button" class="mdHead mdToggle" aria-expanded="${open}"><span>👤 ${nw(prefs.team)} の予定</span>`
+      + (open ? `<small class="mdTap">閉じる ▴</small>` : `<span class="mdPeek">${peek}</span><small class="mdTap">全部見る ▾</small>`) + `</button>`
+      + (open ? items.map(row).join("") : "");
+    box.querySelector(".mdToggle").onclick = () => { prefs.mdOpen = !open; savePrefs(); renderMyDay(); };
     box.querySelectorAll(".mdRow").forEach(b => b.onclick = () => { userPickedEvent = true; currentEventId = b.dataset.ev; renderTabs(); renderCurrentEvent(); renderMyDay(); el("bracketCard").scrollIntoView({ behavior: "smooth", block: "start" }); });
     if (el("btnNotify")) { el("btnNotify").textContent = alertOn ? "🔔 呼び出し通知 ON" : "🔕 呼び出しを知らせる"; el("btnNotify").onclick = toggleNotify; }
     checkAlerts(items);
