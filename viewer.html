@@ -1971,7 +1971,8 @@ body.side #myDay.closed{position:static;}
     const top = band.offsetHeight + 8;
     panes.style.top = top + "px";
     const cards = [el("bracketCard"), el("bracketCard2")].filter(c => !c.classList.contains("hidden"));
-    const W = window.innerWidth - 24, H = window.innerHeight - top - 10;
+    const pb = document.body.classList.contains("practice") ? (el("practiceBar")?.offsetHeight || 0) : 0;   // 入力練習中は下の帯のぶんを空ける
+    const W = window.innerWidth - 24, H = window.innerHeight - top - 10 - pb;
     const two = cards.length === 2;
     const wide = currentEventId === "__courts" || currentEventId === "__overall";
     cards.forEach(c => { c.style.transform = ""; c.style.width = wide ? W + "px" : ""; });
