@@ -389,7 +389,15 @@
   // 試合ごとに最後に変わった時刻(m.ts)を付け、Firebase経由で届いたデータと試合単位で新しい方を採用する
   let _snap = null;
   const mKey = (m) => `${m.isLoserMatch ? "L" : "R"}${m.round}-${m.slot}`;
-  const strip = (m) => { const c = Object.assign({}, m); delete c.ts; return JSON.stringify(c); };
+  // 2つの試合データが同じ内容かを比べるための形。Firebase は null・空の配列を保存せず、キーの順も変えるので、
+  // それらの違いは「同じ」とみなす（違うと判定すると、端末どうしが延々と送り直し続けてしまう）
+  const canon = (v) => {
+    if (v == null) return undefined;
+    if (Array.isArray(v)) { const a = v.map(canon); return a.length ? a.map(x => x === undefined ? null : x) : undefined; }
+    if (typeof v === "object") { const o = {}; Object.keys(v).sort().forEach(k => { const c = canon(v[k]); if (c !== undefined) o[k] = c; }); return Object.keys(o).length ? o : undefined; }
+    return v;
+  };
+  const strip = (m) => { const c = Object.assign({}, m); delete c.ts; return JSON.stringify(canon(c) || {}); };
   const structSig = (st) => (st.events || []).map(e => e.id + ":" + [...(e.matches || []), ...(e.loserMatches || [])].map(mKey).join(",")).join("|");
   function takeSnap() {
     _snap = { struct: structSig(state), m: {} };
