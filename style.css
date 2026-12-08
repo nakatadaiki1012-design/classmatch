@@ -1256,3 +1256,14 @@ body.practiceRun header.top { background:repeating-linear-gradient(135deg,#4c1d9
 @media (max-width:600px){ .tsRow { grid-template-columns:5em 1fr; } .tsNote { grid-column:1 / -1; } }
 .chTh[data-k] { padding-right:64px !important; }
 @media (max-width:600px){ .tsCtl { flex-wrap:nowrap; } .tsCtl .chChip { padding:6px 10px; font-size:14px; } }
+/* くじ */
+.daySec.lotSec { border:2px solid #f59e0b; background:#fffbeb; }
+.lotRow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; width:100%; text-align:left; padding:10px 12px; margin-top:6px; border-radius:10px; border:1.5px solid #fcd34d; background:#fff; color:#111; cursor:pointer; font-size:15px; }
+.lotRow span { color:#92400e; font-weight:700; } .lotRow i { margin-left:auto; font-style:normal; font-weight:800; color:#1d4ed8; }
+.lotDlg { position:fixed; inset:0; z-index:9800; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+.lotCard { background:#fff; color:#111; border-radius:16px; padding:18px; width:min(520px,100%); max-height:90vh; overflow:auto; }
+.lotCard h3 { margin:0 0 6px; } .lotCard p { margin:0 0 10px; color:#475569; }
+.lotCl { margin-bottom:12px; } .lotClH { font-weight:800; color:#92400e; margin-bottom:6px; }
+.lotT { display:inline-flex; align-items:center; gap:8px; font-size:20px; font-weight:800; padding:12px 18px; margin:0 8px 8px 0; border-radius:12px; border:2px solid #cbd5e1; background:#f8fafc; color:#111; cursor:pointer; }
+.lotT.on { border-color:#16a34a; background:#dcfce7; } .lotT i { font-style:normal; font-size:14px; background:#16a34a; color:#fff; border-radius:999px; padding:2px 8px; }
+.lotAct { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }

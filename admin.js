@@ -506,6 +506,11 @@
     } else {
       state.events.forEach((e, ei) => {
         const re = rEvents[ei];
+        // くじの結果（リーグごと）も、あとから入れた方に合わせる
+        if (JSON.stringify(canon(re.lots) || {}) !== JSON.stringify(canon(e.lots) || {})) {
+          if ((re.lotsTs || 0) > (e.lotsTs || 0)) { e.lots = re.lots || {}; e.lotsTs = re.lotsTs; changed = true; }
+          else localNewer = true;
+        }
         const rmap = {}; [...re.matches, ...(re.loserMatches || [])].forEach(m => { rmap[mKey(m)] = m; });
         ["matches", "loserMatches"].forEach(k => (e[k] || []).forEach((m, i) => {
           const r = rmap[mKey(m)]; if (!r) return;
@@ -912,6 +917,43 @@
     if (set) set.onclick = () => { const v = hub.querySelector("#runClockIn").value; if (!/^\d\d:\d\d$/.test(v)) return; setRun("practice", v); toast(`仮の時刻を ${v} にしました。ここから時計が進みます`, "success", 3000); };
   }
   setInterval(() => { if (isPractice() && !isInput()) { const c = document.querySelector(".runClockB"); if (c) c.textContent = jstHM(practiceNow()); } }, 20000);
+  // ── くじ: 同じ成績のクラスがあるリーグ（1日目が終わったあと、2日目の枠を決めるのに必要）──
+  function lotNeeds() {
+    const out = [];
+    state.events.filter(e => e.format === "league" && isActiveEv(e)).forEach(ev => window.CMCore.groupsOf(ev).forEach(g => {
+      const st = window.CMCore.standings(ev, g); if (!st.length || !st[0].done) return;
+      const tied = st.filter(r => r.lot).map(r => r.team); if (tied.length) out.push({ ev, g, tied, st });
+    }));
+    return out;
+  }
+  function lotCardHTML() {
+    const ns = lotNeeds(); if (!ns.length) return "";
+    const gl = (ev) => `${ev.sportName} ${ev.gender === "F" ? "女子" : ev.gender === "M" ? "男子" : "混合"}`;
+    return `<section class="daySec lotSec"><h3>⚠ くじで順位を決めるリーグ（${ns.length}） <small>同じ成績のクラスがあります。くじを引いて、結果を入れてください（入れるまで2日目の枠が決まりません）</small></h3>`
+      + ns.map((n, i) => `<button class="lotRow" data-i="${i}"><b>${escapeHtml(gl(n.ev))} リーグ${n.g}</b><span>${n.tied.map(t => escapeHtml(t)).join("・")}</span><i>くじの結果を入れる ▸</i></button>`).join("") + `</section>`;
+  }
+  function openLotDlg(n) {
+    const dlg = document.createElement("div"); dlg.className = "lotDlg";
+    // 同じ成績どうしのまとまり（順位が同じクラス）ごとに決める
+    const clusters = []; n.st.filter(r => r.lot).forEach(r => { const c = clusters.find(x => x.rank === r.rank); if (c) c.teams.push(r.team); else clusters.push({ rank: r.rank, teams: [r.team] }); });
+    const picked = clusters.map(() => []);
+    const paint = () => {
+      dlg.innerHTML = `<div class="lotCard"><h3>${escapeHtml(n.ev.sportName)} リーグ${n.g} のくじ</h3><p>くじで決まった<b>上の順位から順に</b>クラスを押してください</p>`
+        + clusters.map((c, ci) => `<div class="lotCl"><div class="lotClH">${c.rank}位〜${c.rank + c.teams.length - 1}位を決める</div>`
+          + c.teams.map(t => { const k = picked[ci].indexOf(t); return `<button class="lotT${k >= 0 ? " on" : ""}" data-c="${ci}" data-t="${escapeHtml(t)}">${k >= 0 ? `<i>${c.rank + k}位</i>` : ""}${escapeHtml(t)}</button>`; }).join("") + `</div>`).join("")
+        + `<div class="lotAct"><button class="ghost" id="lotCancel">やめる</button><button class="ghost" id="lotClear">やり直す</button><button class="primary" id="lotOk" ${picked.every((p, i) => p.length === clusters[i].teams.length) ? "" : "disabled"}>これで決定</button></div></div>`;
+      dlg.querySelectorAll(".lotT").forEach(b => b.onclick = () => { const p = picked[+b.dataset.c], t = b.dataset.t, k = p.indexOf(t); if (k >= 0) p.splice(k, 1); else p.push(t); paint(); });
+      dlg.querySelector("#lotCancel").onclick = () => dlg.remove();
+      dlg.querySelector("#lotClear").onclick = () => { picked.forEach(p => p.length = 0); paint(); };
+      dlg.querySelector("#lotOk").onclick = () => {
+        const ev = state.events.find(e => e.id === n.ev.id); if (!ev) return dlg.remove();
+        ev.lots = ev.lots || {}; ev.lots[n.g] = [].concat(...picked); ev.lotsTs = Date.now();
+        saveState(); dlg.remove(); renderEvents();
+        toast(`${n.ev.sportName} リーグ${n.g} のくじの結果を入れました`, "success", 3000);
+      };
+    };
+    paint(); document.body.appendChild(dlg);
+  }
   function screenLink() { const l = liveLink(); return l ? l.replace(/(\?t=[^#&]*)/, "$1&mode=screen") : ""; }
   function renderVenuePass() {
     renderGive();
@@ -1706,7 +1748,7 @@
       const k = src.ev + "|" + src.g;
       if (!stCache[k]) { const d1 = state.events.find(e => e.id === src.ev); stCache[k] = d1 ? window.CMCore.standings(d1, src.g) : []; }
       const st = stCache[k]; if (!st.length || !st[0].done) return null;
-      const r = st[src.r - 1]; if (r?.lot) warns.push(`リーグ${src.g}（${state.events.find(e => e.id === src.ev)?.sportName}）に同じ成績のクラスがあります。くじで順位を決めてください`);
+      const r = st[src.r - 1]; if (r?.lot) { warns.push(`リーグ${src.g}（${state.events.find(e => e.id === src.ev)?.sportName}）に同じ成績のクラスがあります。くじで順位を決めてください`); return null; }   // くじで順位が決まるまで、その枠は入れない
       return r ? r.team : null;
     };
     state.events.filter(e => e.day === 2 || (e.loserMatches || []).some(m => m.lsrcA)).forEach(ev => {
@@ -2852,9 +2894,10 @@
     // 体育委員の画面: コートを選ばせず、担当会場のコートを全部ならべて出す（勝手に選ぶ画面へ戻らない）
     if (isInput() && courts.length) body = courts.map(c => `<section class="chCourt">${courtSection(c)}</section>`).join("");
     if (isInput()) { hub.innerHTML = (isPractice() ? `<div class="practiceBar">🧪 入力練習中 — ここで入れた結果は練習です${state.tournament.practiceClock ? `（仮の時刻 ${jstHM(practiceNow())}）` : ""}</div>` : "") + body; }
-    else hub.innerHTML = settingsCard + `<section class="daySec"><h3>② コートの様子 <small>${sel ? "勝ったクラスを押すと結果が入ります" : "コートの名前を押すと、そのコートの試合を入力できます"}</small></h3>` + chips + body + `</section>`;
+    else hub.innerHTML = settingsCard + lotCardHTML() + `<section class="daySec"><h3>② コートの様子 <small>${sel ? "勝ったクラスを押すと結果が入ります" : "コートの名前を押すと、そのコートの試合を入力できます"}</small></h3>` + chips + body + `</section>`;
     if (false) hub.innerHTML = runSwitchHTML() + `<div class="chHead">🏟 <b>${isInput() ? (inputVenue ? `担当: ${escapeHtml(inputVenue)}` : "担当コート") : "いまのコート"}</b>${isInput() && inputVenue ? `<small class="chLock">🔒 ${escapeHtml(inputVenue)}の試合だけ入力できます</small>` : ""}</div>` + chips + body;
     bindRunSwitch(hub);
+    hub.querySelectorAll(".lotRow").forEach(b => b.onclick = () => { const n = lotNeeds()[+b.dataset.i]; if (n) openLotDlg(n); });
     hub.querySelectorAll(".chTh[data-k]").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); hub.scrollIntoView({ block: "start" }); });
     const rcs = hub.querySelector("#runClockSet"); if (rcs) rcs.onclick = () => { const v = hub.querySelector("#runClockIn").value; if (!/^\d\d:\d\d$/.test(v)) return; setRun("practice", v); toast(`仮の時刻を ${v} にしました。ここから時計が進みます`, "success", 3000); };
     hub.querySelectorAll(".chChip:not(.day):not(.wx):not(.run)").forEach(b => b.onclick = () => { setCourtSel(b.dataset.k); renderCourtHub(); });
@@ -4376,7 +4419,7 @@
       if (!ans) return;
       const order = ans.split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
       if (order.length !== tied.length || order.some(t => !tied.includes(t))) return toast("クラス名が合っていません", "warn", 3000);
-      pushUndoState(); event.lots = event.lots || {}; event.lots[g] = order; saveState(); renderEventDetail(event.id);
+      pushUndoState(); event.lots = event.lots || {}; event.lots[g] = order; event.lotsTs = Date.now(); saveState(); renderEventDetail(event.id);
       toast("くじの順位を入れました", "success", 2000);
     });
     return box;
