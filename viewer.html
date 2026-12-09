@@ -562,6 +562,19 @@ body.signage .lgGrid thead th{font-size:16px;letter-spacing:-.6px;padding:6px 0;
 .mdToggle .mdPeek{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#334155;font-size:13px;}
 .mdToggle .mdTap{margin-left:auto;white-space:nowrap;color:#1d4ed8;opacity:1;font-weight:700;}
 body.side #myDay.closed{position:static;}
+@media(max-width:600px){
+  #eventTabs.tabStrip{flex-wrap:wrap;overflow:visible;gap:5px;}
+  .tabBtn{font-size:13px;padding:5px 9px;min-height:34px;}
+  .tabBtn .prog{display:none;}
+  .tabBtn.courtsTab{font-size:13px;}
+  /* 呼び出しの帯: 1行の細い帯に */
+  .myAlert{padding:6px 36px 6px 10px;font-size:14px;gap:6px;flex-wrap:nowrap;border-radius:10px;}
+  .myAlert .maEv{flex:none;font-size:11px;} .myAlert .maMore{display:none;}
+  .myAlert .maMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .myAlert b{font-size:1em;}
+  .myAlert .maX{width:28px;height:28px;font-size:16px;}
+  body.hasAlert main{padding-bottom:56px;}
+}
 </style>
 </head>
 <body>
@@ -1048,7 +1061,7 @@ body.side #myDay.closed{position:static;}
     const tabs = el("eventTabs");
     tabs.innerHTML = "";
     const days = dayList();
-    if (days?.length) {
+    if (days?.length && !Number(state?.tournament?.showDay)) {
       const dv = viewDay();
       // 何日目を見せるかは先生が管理画面で決める。ここでは「いま何日目か」を表示するだけ
       const d = days.find(x => x.n === dv);
@@ -1069,7 +1082,8 @@ body.side #myDay.closed{position:static;}
       ov.onclick = () => { userPickedEvent = true; currentEventId = "__overall"; renderTabs(); renderCurrentEvent(); renderMyDay(); };
       tabs.appendChild(ov);
     }
-    for (const ev of events) {
+    const mineFirst = prefs.team ? [...events].sort((a, b) => { const has = (e) => evMatches(e).some(m => m.teamA === prefs.team || m.teamB === prefs.team) ? 0 : 1; return has(a) - has(b); }) : events;
+    for (const ev of mineFirst) {
       const ms = evMatches(ev);
       const d = ms.filter(m=>m.state==="final"&&(m.winner||m.draw)).length;
       const pct = ms.length ? Math.round(d/ms.length*100) : 0;

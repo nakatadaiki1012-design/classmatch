@@ -1284,3 +1284,15 @@ body.roleInput #btnQuitInput { padding:4px 8px; min-height:0; }
   body.roleInput .courtHub .chQb .lgMore { min-height:30px; }
 }
 .chLate { white-space:nowrap; flex:none; }
+/* 体育委員: 勝ちボタンを横に2つ並べて、1コートを短く */
+body.roleInput .courtHub .chQb { display:grid !important; grid-template-columns:1fr 1fr; gap:8px; }
+body.roleInput .courtHub .chQb .lgWin { min-height:64px; font-size:19px; }
+body.roleInput .courtHub .chQb .lgDraw, body.roleInput .courtHub .chQb .lgMore { grid-column:auto; min-height:34px; font-size:13px; }
+body.roleInput .courtHub .chQb.lg .lgDraw { grid-row:2; grid-column:1; } body.roleInput .courtHub .chQb.lg .lgMore { grid-row:2; grid-column:2; }
+body.roleInput .courtHub .chQb:not(.lg) .lgMore { grid-column:1 / -1; }
+body.roleInput .chHist { margin-top:6px; padding-top:4px; }
+body.roleInput .chHistH { font-size:12px; margin-bottom:2px; } body.roleInput .chHistH small { display:none; }
+body.roleInput .chCourt { padding:8px; margin-bottom:10px; }
+body.roleInput .chNextLine { margin:6px 2px; font-size:13px; }
+body.roleInput .courtHub .chQb .lgWin[data-w="A"] { grid-row:1; grid-column:1; }
+body.roleInput .courtHub .chQb .lgWin[data-w="B"] { grid-row:1; grid-column:2; }

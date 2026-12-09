@@ -2891,7 +2891,7 @@
       if (isInput()) {
         // 体育委員: ここまでの結果を最初から見せる（新しい順）。行を押すと訂正できる
         body += `<div class="chHist"><div class="chHistH">ここまでの結果（${done.length}）<small>まちがえたら行を押して訂正</small></div>`
-          + (done.length ? done.slice(0, 1).map(doneRow).join("") + (done.length > 1 ? `<details class="chDone"><summary>もっと前の結果（${done.length - 1}）</summary>` + done.slice(1).map(doneRow).join("") + `</details>` : "")
+          + (done.length ? `<details class="chDone"><summary>直前: ${(() => { const m = done[0].m; return m.draw ? "引き分け" : nm(m.winner === "A" ? m.teamA : m.teamB) + " の勝ち"; })()}　▾ ひらいて訂正</summary>` + done.map(doneRow).join("") + `</details>`
             : `<div class="chHistNone">まだ結果はありません</div>`) + `</div>`;
       } else if (done.length) body += `<details class="chDone"><summary>終わった試合（${done.length}）— まちがいの修正はここから</summary>` + done.slice(0, 12).map(doneRow).join("") + `</details>`;
       return body;
