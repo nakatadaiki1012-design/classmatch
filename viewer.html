@@ -411,7 +411,22 @@ body.signage .howTo, body.room .howTo{display:none !important;}
 @media(max-width:600px){
   header{flex-wrap:wrap;row-gap:6px;position:static;}   /* スマホでは上に貼り付けない（呼び出しは下の帯で知らせる）*/
   header h1 span{display:none;}
-  .meChip{order:3;width:100%;margin:0;font-size:18px;padding:5px 12px;text-align:center;}
+  .meChip{order:0;margin:0 0 0 auto;font-size:16px;padding:3px 12px;}
+  header{flex-wrap:nowrap;padding:6px 10px;gap:8px;}
+  header h1{font-size:14px;white-space:nowrap;}
+  #headerSub,#lastUpdated{display:none;}
+  #liveStatus{display:none;}
+  #liveIndicator{padding:4px 6px;}
+  /* 設定ボタンは見出しの右に小さく */
+  #bracketCard .ctlRow{position:absolute;right:12px;top:10px;margin:0;padding:0;}
+  #bracketCard{position:relative;}
+  #bracketCard .ctlRow #btnSettings{padding:4px 10px;min-height:30px;font-size:12px;}
+  #bracketCard .sectionHead{padding-right:70px;}
+  /* 呼び出しの帯を少し小さく */
+  .myAlert{font-size:15px;padding:7px 40px 7px 12px;}
+  /* いまのコート: スマホでは詰めて多くのコートを見せる */
+  .ctHead b{font-size:18px;} .ctRow{padding:6px 10px;} .ctTeams{font-size:18px;} .ctLbl{font-size:12px;} .ctRef{font-size:11px;}
+  .courtTiles{gap:8px;}
 }
 /* 自分のクラスの呼び出し帯（画面下に固定）*/
 .myAlert{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:8000;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
@@ -990,6 +1005,7 @@ body.side #myDay.closed{position:static;}
       const ms = evMatches(ev);
       const fin = ms.filter(m => m.state === "final").length;
       let sc = 0;
+      if (prefs.team && ms.some(m => (m.state === "playing" || m.state === "calling") && (m.teamA === prefs.team || m.teamB === prefs.team))) sc += 5000;
       if (ms.some(m => m.state === "playing")) sc += 1000;
       if (ms.some(m => m.state === "calling")) sc += 500;
       if (prefs.team && ms.some(m => m.state !== "final" && (m.teamA === prefs.team || m.teamB === prefs.team))) sc += 300;
