@@ -1870,7 +1870,8 @@ body.side #myDay.closed{position:static;}
 
   // 体育委員用リンク（#…&pc=パスコード）: 開くだけで自分の会場の入力画面へ
   (function autoScorer() {
-    const pm = /[#&]pc=([^&]+)/.exec(location.hash); if (!pm) return;
+    // ?pc=パスコード（短いリンク）でも、#…&pc= でもよい
+    const pm = /[?&]pc=([^&#]+)/.exec(location.search) || /[#&]pc=([^&]+)/.exec(location.hash); if (!pm) return;
     let pass = ""; try { pass = decodeURIComponent(pm[1]); } catch { return; }
     el("loadingMsg").textContent = "✍️ 入力画面を開いています…";
     let n = 0;
