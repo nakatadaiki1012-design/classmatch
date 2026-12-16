@@ -2869,6 +2869,7 @@
       let body = "";
       const open = c.list.filter(o => o.m.state !== "final"), done = c.list.filter(o => o.m.state === "final").reverse();
       body = `<div class="chQueueHead"><b>${escapeHtml(c.court)}</b> ${escapeHtml(c.sport)} <span>残り ${open.length} 試合</span></div>`;
+      const histPos = body.length;
       if (!open.length) body += `<div class="chIdle">🎉 このコートの試合はすべて終わりました</div>`;
       body += open.slice(0, isInput() ? 2 : 8).map((o, i) => {
         if (isInput() && i === 1) return `<div class="chNextLine">次: ${nmS(o.m, "A")} vs ${nmS(o.m, "B")} <span class="mono">${escapeHtml(fmtTime(o.m.scheduledStart) || "")}</span></div>`;
@@ -2886,19 +2887,21 @@
       const doneRow = (o) => {
         const m = o.m, w = m.draw ? "引き分け" : `${nm(m.winner === "A" ? m.teamA : m.teamB)} の勝ち`, sc = m.scoreA != null && m.scoreA !== "" ? ` ${m.scoreA}-${m.scoreB}` : "";
         // 体育委員・リーグ: その場で点数を直せる行
-        if (isInput() && o.ev.format === "league") {
+        if (o.ev.format === "league") {
           const v = (x) => x != null && x !== "" ? escapeHtml(String(x)) : "";
           return `<div class="chFix" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}"><div class="chFixH">${gl(o.ev)} 第${m.matchNum || "?"}試合　<b>${w}</b></div>`
             + `<div class="chFixB"><span>${nm(m.teamA)}</span><input type="number" inputmode="numeric" min="0" class="fxA" value="${v(m.scoreA)}" placeholder="点"><i>−</i><input type="number" inputmode="numeric" min="0" class="fxB" value="${v(m.scoreB)}" placeholder="点"><span>${nm(m.teamB)}</span><button class="fxOk">直す</button></div></div>`;
         }
         return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>訂正</span></button>`;
       };
+      // 先生: 入力済みの試合（結果入り・直せる）を時間順で、これからの試合の上に
+      if (!isInput() && done.length) body = body.slice(0, histPos) + `<div class="chHist adm"><div class="chHistH">入力済み（${done.length}） <small>点数を書きかえて「直す」で訂正できます</small></div>` + [...done].reverse().map(doneRow).join("") + `</div>` + body.slice(histPos);
       if (isInput()) {
         // 体育委員: ここまでの結果を最初から見せる（新しい順）。行を押すと訂正できる
         body += `<div class="chHist"><div class="chHistH">ここまでの結果（${done.length}）<small>まちがえたら行を押して訂正</small></div>`
           + (done.length ? `<details class="chDone"><summary>ここまでの結果・点数を直す ▾　直前: ${(() => { const m = done[0].m; return m.draw ? "引き分け" : nm(m.winner === "A" ? m.teamA : m.teamB) + " の勝ち"; })()}</summary>` + done.map(doneRow).join("") + `</details>`
             : `<div class="chHistNone">まだ結果はありません</div>`) + `</div>`;
-      } else if (done.length) body += `<details class="chDone"><summary>終わった試合（${done.length}）— まちがいの修正はここから</summary>` + done.slice(0, 12).map(doneRow).join("") + `</details>`;
+      }
       return body;
     }
     // 体育委員の画面: コートを選ばせず、担当会場のコートを全部ならべて出す（勝手に選ぶ画面へ戻らない）

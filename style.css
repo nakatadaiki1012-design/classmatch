@@ -1313,3 +1313,4 @@ body.roleInput .courtHub .chQb .lgWin[data-w="B"] { grid-row:1; grid-column:2; }
 .chFixB i { font-style:normal; color:#94a3b8; }
 .chFixB .fxOk { padding:8px 10px; border-radius:8px; border:1.5px solid #2563eb; background:#eff6ff; color:#1d4ed8; font-weight:800; cursor:pointer; }
 @media (max-width:400px){ .chFixB { grid-template-columns:1fr 54px auto 54px 1fr; } .chFixB .fxOk { grid-column:1 / -1; } }
+.chFixB, .chQs { max-width:560px; } .chHist.adm { margin:8px 0 10px; }
