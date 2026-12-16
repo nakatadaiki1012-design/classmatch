@@ -2885,12 +2885,18 @@
       if (open.length > 8 && !isInput()) body += `<div class="small chMoreNote">ほか ${open.length - 8} 試合</div>`;
       const doneRow = (o) => {
         const m = o.m, w = m.draw ? "引き分け" : `${nm(m.winner === "A" ? m.teamA : m.teamB)} の勝ち`, sc = m.scoreA != null && m.scoreA !== "" ? ` ${m.scoreA}-${m.scoreB}` : "";
+        // 体育委員・リーグ: その場で点数を直せる行
+        if (isInput() && o.ev.format === "league") {
+          const v = (x) => x != null && x !== "" ? escapeHtml(String(x)) : "";
+          return `<div class="chFix" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}"><div class="chFixH">${gl(o.ev)} 第${m.matchNum || "?"}試合　<b>${w}</b></div>`
+            + `<div class="chFixB"><span>${nm(m.teamA)}</span><input type="number" inputmode="numeric" min="0" class="fxA" value="${v(m.scoreA)}" placeholder="点"><i>−</i><input type="number" inputmode="numeric" min="0" class="fxB" value="${v(m.scoreB)}" placeholder="点"><span>${nm(m.teamB)}</span><button class="fxOk">直す</button></div></div>`;
+        }
         return `<button class="chDoneRow" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">${gl(o.ev)} 第${m.matchNum || "?"}試合　${nm(m.teamA)} vs ${nm(m.teamB)}　→ <b>${w}${sc}</b>　<span>訂正</span></button>`;
       };
       if (isInput()) {
         // 体育委員: ここまでの結果を最初から見せる（新しい順）。行を押すと訂正できる
         body += `<div class="chHist"><div class="chHistH">ここまでの結果（${done.length}）<small>まちがえたら行を押して訂正</small></div>`
-          + (done.length ? `<details class="chDone"><summary>直前: ${(() => { const m = done[0].m; return m.draw ? "引き分け" : nm(m.winner === "A" ? m.teamA : m.teamB) + " の勝ち"; })()}　▾ ひらいて訂正</summary>` + done.map(doneRow).join("") + `</details>`
+          + (done.length ? `<details class="chDone"><summary>ここまでの結果・点数を直す ▾　直前: ${(() => { const m = done[0].m; return m.draw ? "引き分け" : nm(m.winner === "A" ? m.teamA : m.teamB) + " の勝ち"; })()}</summary>` + done.map(doneRow).join("") + `</details>`
             : `<div class="chHistNone">まだ結果はありません</div>`) + `</div>`;
       } else if (done.length) body += `<details class="chDone"><summary>終わった試合（${done.length}）— まちがいの修正はここから</summary>` + done.slice(0, 12).map(doneRow).join("") + `</details>`;
       return body;
@@ -2914,6 +2920,20 @@
       toast(`${n}日目に切り替えました。生徒・体育委員・モニターの画面も${n}日目になります`, "success", 4000);
     });
     hub.querySelectorAll(".chT, .chDoneRow").forEach(b => b.onclick = () => openMatchIn(b.dataset.ev, b.dataset.key));
+    hub.querySelectorAll(".chFix .fxOk").forEach(b => b.onclick = () => {
+      const q = b.closest(".chFix"), a = q.querySelector(".fxA").value.trim(), c = q.querySelector(".fxB").value.trim();
+      if (!/^\d+$/.test(a) || !/^\d+$/.test(c)) return toast("両方のクラスの点数を入れてください", "warn", 3000);
+      const ev = state.events.find(e => e.id === q.dataset.ev); if (!ev) return;
+      const m = findMatchByKey([...ev.matches, ...(ev.loserMatches || [])], q.dataset.key);
+      if (m && String(m.scoreA) === a && String(m.scoreB) === c) return toast("点数は変わっていません", "info", 2000);
+      const w = +a > +c ? "A" : +a < +c ? "B" : "D";
+      if (w === "D" && !drawOK()) return toast("同点です。引き分けは入れられません（先生に相談してください）", "warn", 3500);
+      if (!confirm(`第${m?.matchNum || "?"}試合の点数を ${a} − ${c} に直します。よろしいですか？`)) return;
+      currentEvent = ev; selectedMatchKey = q.dataset.key; openResultModal(q.dataset.key);
+      if (el("resultModal").classList.contains("hidden")) return;
+      el("mScoreA").value = a; el("mScoreB").value = c; if (el("mScoreOpt")) el("mScoreOpt").open = true;
+      modalFinalize(w);
+    });
     hub.querySelectorAll(".chQ .qsOk").forEach(b => b.onclick = () => {
       const q = b.closest(".chQ"), a = q.querySelector(".qsA").value.trim(), c = q.querySelector(".qsB").value.trim();
       if (a === "" || c === "" || !/^\d+$/.test(a) || !/^\d+$/.test(c)) return toast("両方のクラスの点数を入れてください", "warn", 3000);
