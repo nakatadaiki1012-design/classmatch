@@ -825,7 +825,7 @@
     };
   }
   // ── 練習（デモ）: いまの大会をコピーした「練習用の大会」を別の共有コードで作る。本番のデータには書き込まない ──
-  const isPractice = () => state.tournament.run === "practice" || /^【練習】/.test(state.tournament.name || "");
+  const isPractice = () => false;          // 練習モードはなくした（本番だけ）
   function practiceLink(extra) { const p = liveCfg()?.practice, cfg = FS?.getConfig(); return p && cfg ? pageDir() + "viewer.html?t=" + p.code + (extra || "") + "#fb=" + FS.encodeConfig(cfg) : ""; }
   async function makePractice() {
     const l = liveCfg();
@@ -870,7 +870,7 @@
   const jstHM = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(11, 16);
   function practiceNow() {
     const t = state.tournament;
-    if (t.run !== "practice" || !t.practiceClock || !t.practiceAt) return Date.now();
+    return Date.now();
     const days = t.days || [], d = days.find(x => x.n === hubDay()) || days[0];
     const date = d?.date || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
     const [y, mo, dd] = date.split("-").map(Number), [h, mi] = t.practiceClock.split(":").map(Number);
@@ -882,7 +882,7 @@
     if (sp && !isInput()) sp.textContent = isPractice() ? "管理（入力練習中）" : "管理";
   }
   function runSwitchHTML() {
-    const pr = state.tournament.run === "practice";
+    const pr = false;
     return `<div class="runSw ${pr ? "pr" : "lv"}"><div class="runChips">`
       + `<button class="chChip run${pr ? " on" : ""}" data-run="practice">🧪 入力練習中</button>`
       + `<button class="chChip run${pr ? "" : " on"}" data-run="live">🎌 本番</button></div>`
@@ -2837,18 +2837,16 @@
     const chips = isInput() ? `<div class="chChips">` + courts.map(c => `<button class="chChip${sel === c.key ? " on" : ""}" data-k="${escapeHtml(c.key)}">${escapeHtml(c.court)}<small>${escapeHtml(c.sport)}</small></button>`).join("") + `</div>`
       : sel ? `<div class="chChips"><button class="chChip backAll" data-k="">← 全部のコートにもどる</button></div>` : "";
     // 管理: 今日の設定（ラベルつきの3行）
-    const pr = state.tournament.run === "practice";
+    const pr = false;
     const setRow = (lbl, ctl, note) => `<div class="tsRow"><div class="tsLbl">${lbl}</div><div class="tsCtl">${ctl}</div>${note ? `<div class="tsNote">${note}</div>` : ""}</div>`;
     const tsOpen = !matchMedia("(max-width:600px)").matches || window.__tsOpen;
-    const tsSum = `${pr ? "🧪 入力練習中（仮 " + jstHM(practiceNow()) + "）" : "🎌 本番"} ・ ${curDay ? curDay + "日目" : ""}${wNow ? " ・ " + (wNow === "rain" ? "☔ 雨天" : "☀ 晴れ") : ""}`;
+    const tsSum = `${curDay ? curDay + "日目" : ""}${wNow ? " ・ " + (wNow === "rain" ? "☔ 雨天" : "☀ 晴れ") : ""}`;
     const settingsCard = isInput() ? "" : !tsOpen ? `<section class="daySec ts tsMini${pr ? " pr" : ""}"><button class="tsOpenBtn">① 今日の設定　<b>${tsSum}</b><i>変える ▾</i></button></section>` : `<section class="daySec ts${pr ? " pr" : ""}"><h3>① 今日の設定 <small>変えると、生徒・体育委員・モニターの画面もすぐ変わります</small></h3>`
-      + setRow("モード", `<button class="chChip run${pr ? " on" : ""}" data-run="practice">🧪 入力練習中</button><button class="chChip run${pr ? "" : " on"}" data-run="live">🎌 本番</button>`,
-          pr ? `仮の時刻 <b class="runClockB">${jstHM(practiceNow())}</b> <input type="time" id="runClockIn" value="${escapeHtml(state.tournament.practiceClock || "09:10")}" step="300"><button class="ghost small" id="runClockSet">この時刻から進める</button>` : "本当の時刻で動いています")
       + (days?.length ? setRow("見せる日", days.map(d => `<button class="chChip day${d.n === curDay ? " on" : ""}" data-day="${d.n}">${d.n}日目<small>${escapeHtml(d.date.slice(5).replace("-", "/"))}</small></button>`).join(""), "") : "")
       + (wNow ? setRow("天気", `<button class="chChip wx${wNow === "sun" ? " on" : ""}" data-w="sun">☀ 晴れ</button><button class="chChip wx${wNow === "rain" ? " on" : ""}" data-w="rain">☔ 雨天</button>`, wNow === "rain" ? "雨天の種目（卓球・ドッジ）で動いています" : "") : "")
       + `</section>`;
     if (isInput() && el("inputSteps")) {
-      el("inputSteps").innerHTML = [["試合が終わったら、そのコートの<b>勝ったクラス</b>を押す", 1], ["点数も入れるときは「点数・招集…」を押す", 2], ["まちがえたら「ここまでの結果」の行を押して訂正", 3]]
+      el("inputSteps").innerHTML = [[courts.some(c => c.list.some(o => o.ev.format === "league")) ? "試合が終わったら、<b>点数を入れて「確定」</b>を押す" : "試合が終わったら、そのコートの<b>勝ったクラス</b>を押す", 1], ["点数も入れるときは「点数・招集…」を押す", 2], ["まちがえたら「ここまでの結果」の行を押して訂正", 3]]
         .map(([t, n]) => `<li class="${n === 1 ? "now" : ""}"><i>${n}</i><div>${t}</div></li>`).join("");
     }
     let body = "";
@@ -2879,7 +2877,8 @@
         const refs = refsOfAdmin(m, o.ev);
         return `<div class="chQ ${m.state}${i === 0 ? " first" : ""}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">
           <div class="chQm">${st}<b>${gl(o.ev)}${m.group ? ` リーグ${m.group}` : ""}${m.isLoserMatch ? " 敗者戦" : ""} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 得点係 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
-          ${ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg && drawOK() ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
+          ${ready && lg ? `<div class="chQs"><label><span>${nm(m.teamA)}</span><input type="number" inputmode="numeric" min="0" class="qsA" placeholder="点"></label><i>−</i><label><input type="number" inputmode="numeric" min="0" class="qsB" placeholder="点"><span>${nm(m.teamB)}</span></label><button class="qsOk">確定</button><button class="lgMore ghost" data-w="S">招集・その他</button></div>`
+          : ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg && drawOK() ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
             : `<div class="chWait">${nmS(m, "A")} vs ${nmS(m, "B")}（相手が決まるのを待っています）</div>`}
         </div>`;
       }).join("");
@@ -2915,7 +2914,19 @@
       toast(`${n}日目に切り替えました。生徒・体育委員・モニターの画面も${n}日目になります`, "success", 4000);
     });
     hub.querySelectorAll(".chT, .chDoneRow").forEach(b => b.onclick = () => openMatchIn(b.dataset.ev, b.dataset.key));
-    hub.querySelectorAll(".chQ button").forEach(b => b.onclick = () => {
+    hub.querySelectorAll(".chQ .qsOk").forEach(b => b.onclick = () => {
+      const q = b.closest(".chQ"), a = q.querySelector(".qsA").value.trim(), c = q.querySelector(".qsB").value.trim();
+      if (a === "" || c === "" || !/^\d+$/.test(a) || !/^\d+$/.test(c)) return toast("両方のクラスの点数を入れてください", "warn", 3000);
+      const ev = state.events.find(e => e.id === q.dataset.ev); if (!ev) return;
+      const w = +a > +c ? "A" : +a < +c ? "B" : "D";
+      if (w === "D" && !drawOK()) return toast("同点です。引き分けは入れられません（先生に相談してください）", "warn", 3500);
+      currentEvent = ev; selectedMatchKey = q.dataset.key; openResultModal(q.dataset.key);
+      if (el("resultModal").classList.contains("hidden")) return;
+      el("mScoreA").value = a; el("mScoreB").value = c; if (el("mScoreOpt")) el("mScoreOpt").open = true;
+      modalFinalize(w);
+    });
+    hub.querySelectorAll(".chQ .qsA, .chQ .qsB").forEach(inp => inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.closest(".chQ").querySelector(".qsOk").click(); }));
+    hub.querySelectorAll(".chQ button:not(.qsOk)").forEach(b => b.onclick = () => {
       const q = b.closest(".chQ"), w = b.dataset.w;
       if (w === "S") openMatchIn(q.dataset.ev, q.dataset.key); else quickIn(q.dataset.ev, q.dataset.key, w);
     });

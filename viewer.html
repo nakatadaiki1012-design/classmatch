@@ -1332,7 +1332,7 @@ body.side #myDay.closed{position:static;}
     return Math.max(sched, t);
   }
   // 入力練習中は、先生が決めた「仮の現在時刻」から時計が進む（予定・遅れ・あと何分の計算に使う）
-  const isPracticeRun = () => state?.tournament?.run === "practice" || /^【練習】/.test(state?.tournament?.name || "");
+  const isPracticeRun = () => false;        // 練習モードはなくした
   function paintPracticeBar() {
     let b = el("practiceBar"); if (!b) { b = document.createElement("div"); b.id = "practiceBar"; document.body.prepend(b); }
     const t = state?.tournament || {};
@@ -1341,7 +1341,7 @@ body.side #myDay.closed{position:static;}
   setInterval(() => { if (state && isPracticeRun()) paintPracticeBar(); }, 15000);
   function nowMs() {
     const t = state?.tournament || {};
-    if (t.run !== "practice" || !t.practiceClock || !t.practiceAt) return Date.now();
+    return Date.now();
     const days = t.days || [], d = days.find(x => x.n === Number(t.showDay)) || days[0];
     const date = d?.date || new Date(t.practiceAt + 9 * 3600000).toISOString().slice(0, 10);
     const [y, mo, dd] = date.split("-").map(Number), [h, mi] = t.practiceClock.split(":").map(Number);
