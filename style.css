@@ -1314,3 +1314,19 @@ body.roleInput .courtHub .chQb .lgWin[data-w="B"] { grid-row:1; grid-column:2; }
 .chFixB .fxOk { padding:8px 10px; border-radius:8px; border:1.5px solid #2563eb; background:#eff6ff; color:#1d4ed8; font-weight:800; cursor:pointer; }
 @media (max-width:400px){ .chFixB { grid-template-columns:1fr 54px auto 54px 1fr; } .chFixB .fxOk { grid-column:1 / -1; } }
 .chFixB, .chQs { max-width:560px; } .chHist.adm { margin:8px 0 10px; }
+/* 体育委員: いま入れる試合のリーグ表 */
+.mlWrap { margin:8px 0 6px; }
+.mlTtl { font-weight:900; font-size:15px; color:#1e3a5f; margin-bottom:4px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+.mlTtl small { font-size:11.5px; font-weight:600; color:#b45309; }
+.mlT { width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px; background:#fff; color:#111; }
+.mlT th, .mlT td { border:1px solid #cbd5e1; padding:5px 1px; text-align:center; white-space:nowrap; overflow:hidden; }
+.mlT thead th { font-size:11px; background:#f1f5f9; } .mlT tbody th { font-size:12px; background:#f1f5f9; }
+.mlT thead th:first-child { width:52px; } .mlT .s { width:34px; font-weight:800; background:#f8fafc; }
+.mlT th.cur { background:#fed7aa; color:#7c2d12; }
+.mlT td { font-size:16px; font-weight:800; } .mlT td small { display:block; font-size:10px; font-weight:600; }
+.mlT td.self { background:#e2e8f0; color:#94a3b8; font-weight:400; }
+.mlT td.w { background:#dcfce7; color:#166534; } .mlT td.l { background:#fee2e2; color:#991b1b; } .mlT td.d { background:#fef9c3; color:#854d0e; }
+.mlT td.yet { font-size:10.5px; font-weight:500; color:#94a3b8; }
+.mlT td.now { background:#f59e0b; color:#fff; font-size:12px; box-shadow:inset 0 0 0 2px #b45309; }
+@media (min-width:700px){ .mlT { font-size:16px; max-width:640px; } .mlT thead th, .mlT tbody th { font-size:14px; } .mlT thead th:first-child { width:80px; } .mlT td { font-size:20px; } .mlT td small { font-size:12px; } .mlT td.now, .mlT td.yet { font-size:13px; } .mlT .s { width:50px; } }
+.chQs label:last-of-type { flex-direction:column-reverse; }

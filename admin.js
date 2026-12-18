@@ -2888,6 +2888,30 @@
       }).join("") + `</div>`;
     } else body = courtSection(courts.find(x => x.key === sel));
     // 1つのコートぶんの表示: いまの試合（勝ちボタン）→ 次の試合 → ここまでの結果（押すと訂正）
+    function miniLeague(ev, g, cur) {
+      const gms = ev.matches.filter(x => !x.isBye && x.group === g);
+      const teams = []; gms.forEach(x => [x.teamA, x.teamB].forEach(t => { if (t && !teams.includes(t)) teams.push(t); }));
+      teams.sort((a, b) => a.localeCompare(b, "ja", { numeric: true }));
+      const st = {}; window.CMCore.standings(ev, g).forEach(r => st[r.team] = r);
+      const started = Object.values(st).some(r => r.played > 0);
+      const find = (a, b) => gms.find(x => (x.teamA === a && x.teamB === b) || (x.teamA === b && x.teamB === a));
+      let h = `<div class="mlWrap"><div class="mlTtl">${gl(ev)} リーグ${g}<small>オレンジのマスが、いま入れる試合です</small></div><table class="mlT"><thead><tr><th></th>${teams.map(t => `<th class="${cur && (t === cur.teamA || t === cur.teamB) ? "cur" : ""}">${nm(t)}</th>`).join("")}<th class="s">勝点</th><th class="s">順位</th></tr></thead><tbody>`;
+      teams.forEach(a => {
+        h += `<tr><th class="${cur && (a === cur.teamA || a === cur.teamB) ? "cur" : ""}">${nm(a)}</th>`;
+        teams.forEach(b => {
+          if (a === b) { h += `<td class="self">＼</td>`; return; }
+          const x = find(a, b); if (!x) { h += `<td></td>`; return; }
+          if (x === cur) { h += `<td class="now">いま</td>`; return; }
+          if (x.state !== "final") { h += `<td class="yet">${x.matchNum ? "第" + x.matchNum : ""}</td>`; return; }
+          const home = x.teamA === a, my = home ? x.scoreA : x.scoreB, op = home ? x.scoreB : x.scoreA, has = my != null && my !== "" && op != null && op !== "";
+          const res = x.draw ? "d" : x.winner ? ((x.winner === "A") === home ? "w" : "l") : "d";
+          h += `<td class="${res}">${res === "w" ? "○" : res === "l" ? "×" : "△"}${has ? `<small>${my}-${op}</small>` : ""}</td>`;
+        });
+        const r = st[a] || {};
+        h += `<td class="s">${r.pts ?? 0}</td><td class="s">${started ? r.rank : "-"}</td></tr>`;
+      });
+      return h + `</tbody></table></div>`;
+    }
     function courtSection(c) {
       let body = "";
       const open = c.list.filter(o => o.m.state !== "final"), done = c.list.filter(o => o.m.state === "final").reverse();
@@ -2899,7 +2923,9 @@
         const m = o.m, ready = !!(m.teamA && m.teamB), lg = o.ev.format === "league";
         const st = m.state === "playing" ? `<span class="chSt playing">試合中</span>` : m.state === "calling" ? `<span class="chSt calling">招集中</span>` : i === 0 ? `<span class="chSt next">次</span>` : "";
         const refs = refsOfAdmin(m, o.ev);
-        return `<div class="chQ ${m.state}${i === 0 ? " first" : ""}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">
+        // 体育委員: いま入れる試合のリーグ表を上に出し、どのマスを入れているかを色で示す
+        const tbl = isInput() && i === 0 && lg && m.group ? miniLeague(o.ev, m.group, m) : "";
+        return tbl + `<div class="chQ ${m.state}${i === 0 ? " first" : ""}" data-ev="${escapeHtml(o.ev.id)}" data-key="${matchKey(m)}">
           <div class="chQm">${st}<b>${gl(o.ev)}${m.group ? ` リーグ${m.group}` : ""}${m.isLoserMatch ? " 敗者戦" : ""} 第${m.matchNum || "?"}試合</b> <span class="mono">${escapeHtml(fmtTime(m.scheduledStart) || "")}</span>${refs.length ? ` <span class="chRef">🟨 得点係 ${refs.map(r => escapeHtml(formatTeamName(r) || r)).join("・")}</span>` : ""}</div>
           ${ready && lg ? `<div class="chQs"><label><span>${nm(m.teamA)}</span><input type="number" inputmode="numeric" min="0" class="qsA" placeholder="点"></label><i>−</i><label><input type="number" inputmode="numeric" min="0" class="qsB" placeholder="点"><span>${nm(m.teamB)}</span></label><button class="qsOk">確定</button><button class="lgMore ghost" data-w="S">招集・その他</button></div>`
           : ready ? `<div class="chQb${lg ? " lg" : ""}"><button class="lgWin" data-w="A">${nm(m.teamA)}<small>の勝ち</small></button>${lg && drawOK() ? `<button class="lgDraw" data-w="D">引き分け</button>` : ""}<button class="lgWin" data-w="B">${nm(m.teamB)}<small>の勝ち</small></button><button class="lgMore ghost" data-w="S">点数・招集…</button></div>`
