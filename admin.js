@@ -693,7 +693,11 @@
   function venueMsg(v) {
     const p = liveCfg()?.venuePass?.[v]?.hint, url = liveLink() + "&pc=" + encodeURIComponent(p);
     if (urlOnly()) return url;
-    return `【${state.tournament.name || "クラスマッチ"}】${v}の体育委員さんへ\n下のリンクを開くと、${v}の結果入力画面になります。試合が終わったら、勝ったクラスを押してください。\n${url}\n※このリンクはほかの人に送らないでください`;
+    // 送る文の案内は、その会場の試合の形に合わせる（リーグ＝点数を入れて確定／トーナメント＝勝ったクラスを押す）
+    const evs = state.events.filter(ev => [...ev.matches, ...(ev.loserMatches || [])].some(m => m.court && window.CMCore.venueOfCourt(m.court) === v));
+    const lg = evs.some(ev => ev.format === "league"), tn = evs.some(ev => ev.format !== "league");
+    const how = lg && tn ? "試合が終わったら、リーグ戦は点数を入れて「確定」を、トーナメントは勝ったクラスを押してください。" : lg ? "試合が終わったら、点数を入れて「確定」を押してください。" : "試合が終わったら、勝ったクラスを押してください。";
+    return `【${state.tournament.name || "クラスマッチ"}】${v}の体育委員さんへ\n下のリンクを開くと、${v}の結果入力画面になります。${how}\n${url}\n※このリンクはほかの人に送らないでください`;
   }
   // 「配る」画面: 会場ごとに1つのボタン。パスコードが未設定なら自動で作ってからコピーする
   function renderGive() {
@@ -3080,7 +3084,7 @@
       const allM = e.loserMatches ? [...(e.matches || []), ...e.loserMatches] : (e.matches || []);
       const realM = allM.filter(m => !m.isBye);
       const totalM = realM.length;
-      const doneM = realM.filter(m => m.state === 'final' && m.winner).length;
+      const doneM = realM.filter(m => m.state === 'final' && (m.winner || m.draw)).length;   // 引き分けも「終わった試合」に数える
       const pct = totalM > 0 ? Math.round((doneM / totalM) * 100) : 0;
       const statusBadge = totalM === 0 ? '' :
         pct === 100 ? '<span class="eventStatusBadge complete">🏆 完了</span>' :
@@ -4929,9 +4933,9 @@
     saveState(); renderEventDetail(currentEvent.id); closeResultModal();
     const onCourt = findNextOnCourt(m, currentEvent);
     const nextEv = onCourt ? onCourt.e : currentEvent, next = onCourt ? onCourt.x : findNextMatch(m);
-    const acts = [{ label: "↩ 元に戻す", fn: () => { performUndo(); renderCourtHub(); toast("確定を取り消しました", "info", 1500); } }];
+    const acts = [{ label: "↩ 元に戻す", fn: () => { performUndo(); renderEvents(); toast("確定を取り消しました", "info", 1500); } }];
     if (next) acts.push({ label: `次: ${nextEv !== currentEvent ? (nextEv.gender === "F" ? "女子" : nextEv.gender === "M" ? "男子" : "") : ""}第${next.matchNum || "?"}試合 ▶`, fn: () => openMatchIn(nextEv.id, matchKey(next)) });
-    renderCourtHub();
+    renderEvents();          // コートの様子に加えて、下の「種目ごとの結果」（◯/36 試合）もすぐ更新する
     toast(msg, "success", 4000, acts);
   }
   // 同じ競技・同じコートで次に行う試合を「招集中」にする（そのコートで既に試合中・招集中があれば何もしない）
