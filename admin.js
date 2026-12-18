@@ -2869,7 +2869,7 @@
         .map(([t, n]) => `<li class="${n === 1 ? "now" : ""}"><i>${n}</i><div>${t}</div></li>`).join("");
     }
     let body = "";
-    if (isInput() && inputVenue && !courts.length) body = `<div class="chLead">今日は <b>${escapeHtml(inputVenue)}</b> の試合はありません。<br>（雨天のときだけ使う会場は、先生が「雨天の予定」に切り替えると試合が出ます）</div>`;
+    if (isInput() && inputVenue && !courts.length) body = `<div class="chLead">今日は <b>${escapeHtml(inputVenue)}</b> の試合はありません。<br>（晴れ／雨天の予定で、使う会場が変わります。先生に確認してください）</div>`;
     else if (!sel) {
       if (isInput()) body = `<div class="chLead">👆 上のボタンから<b>自分のコート</b>を押してください。</div>`;
       else body = `<div class="chTiles">` + courts.map(c => {
