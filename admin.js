@@ -2821,6 +2821,25 @@
     return [...g.values()];
   }
   function renderCourtHub() {
+    const hub0 = el("courtHub"); if (!hub0) return;
+    // 描き直す前の状態を覚える（ほかの端末の結果が届いても、打ちかけの点数が消えないように）
+    const keep = { vals: {}, open: new Set(), focus: null };
+    hub0.querySelectorAll("input.qsA, input.qsB, input.fxA, input.fxB").forEach(i => {
+      const row = i.closest("[data-key]"); if (!row) return; const id = row.dataset.ev + "|" + row.dataset.key + "|" + i.className;
+      if (i.value !== i.defaultValue) keep.vals[id] = i.value;
+      if (document.activeElement === i) keep.focus = id;
+    });
+    hub0.querySelectorAll("details.chDone[open]").forEach(d => { const c = d.closest(".chCourt"); keep.open.add(c ? [...hub0.querySelectorAll(".chCourt")].indexOf(c) : 0); });
+    renderCourtHubInner();
+    const hub1 = el("courtHub");
+    hub1.querySelectorAll("details.chDone").forEach(d => { const c = d.closest(".chCourt"); if (keep.open.has(c ? [...hub1.querySelectorAll(".chCourt")].indexOf(c) : 0)) d.open = true; });
+    hub1.querySelectorAll("input.qsA, input.qsB, input.fxA, input.fxB").forEach(i => {
+      const row = i.closest("[data-key]"); if (!row) return; const id = row.dataset.ev + "|" + row.dataset.key + "|" + i.className;
+      if (id in keep.vals) i.value = keep.vals[id];
+      if (keep.focus === id) { try { i.focus(); } catch {} }
+    });
+  }
+  function renderCourtHubInner() {
     const hub = el("courtHub"); if (!hub) return;
     if (!state.events.length || (!isInput() && !document.body.classList.contains("dayMode"))) { hub.innerHTML = ""; return; }
     const courts = allCourts().filter(c => !isInput() || !inputVenue || window.CMCore.venueOfCourt(c.court) === inputVenue);
