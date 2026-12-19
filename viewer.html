@@ -575,6 +575,9 @@ body.side #myDay.closed{position:static;}
   .myAlert .maX{width:28px;height:28px;font-size:16px;}
   body.hasAlert main{padding-bottom:56px;}
 }
+.staffDoor{text-align:center;padding:18px 0 90px;}
+.staffDoor button{border:0;background:none;color:#94a3b8;font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit;padding:8px;}
+body.room .staffDoor, body.signage .staffDoor{display:none;}
 </style>
 </head>
 <body>
@@ -640,8 +643,8 @@ body.side #myDay.closed{position:static;}
             <div class="seg" id="segSign" role="group" aria-label="掲示モード">
               <button data-v="auto">自動</button><button data-v="on">オン</button><button data-v="off">オフ</button>
             </div><small class="setNote">テレビ・電子黒板向けの大きな表示（横幅1600px以上で自動）</small></div>
-          <div class="setRow hidden" id="scorerRow"><span class="setLbl">体育委員</span>
-            <button id="btnScorer" class="scorerBtn" type="button">✍️ 結果を入力する（パスコード）</button></div>
+          <div class="setRow hidden" id="scorerRow"><span class="setLbl">先生・体育委員</span>
+            <button id="btnScorer" class="scorerBtn" type="button">🔑 管理・入力画面へ（パスコード）</button></div>
           <div class="setRow"><span class="setLbl">文字</span>
             <div class="seg" id="segFont" role="group" aria-label="文字の大きさ">
               <button data-v="s">小</button><button data-v="m">中</button><button data-v="l">大</button>
@@ -660,6 +663,7 @@ body.side #myDay.closed{position:static;}
       </div>
     </div>
   </main>
+  <div class="staffDoor"><button id="btnStaff" type="button">🔑 先生・体育委員の入口</button></div>
   <div id="myAlert" class="myAlert hidden" role="alert"></div>
   <button id="signGear" class="signGear" type="button" aria-label="表示の設定">⚙</button>
   <!-- はじめて開いた生徒に、自分のクラスを選んでもらう -->
@@ -676,11 +680,11 @@ body.side #myDay.closed{position:static;}
   <!-- 体育委員: パスコードを入れて入力係になる -->
   <div id="passDlg" class="passDlg hidden" role="dialog" aria-modal="true" aria-labelledby="passTtl">
     <form id="passForm" class="passCard">
-      <h3 id="passTtl">✍️ 結果を入力する</h3>
-      <p>先生から聞いた<b>パスコード</b>を入れてください。</p>
+      <h3 id="passTtl">🔑 先生・体育委員の入口</h3>
+      <p><b>パスコード</b>を入れてください。<br>先生用 → 管理画面　／　体育委員用 → その会場の入力画面</p>
       <input id="passIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="パスコード" />
       <div id="passErr" class="passErr"></div>
-      <div class="passBtns"><button type="button" id="passCancel">やめる</button><button type="submit" id="passOk">入力画面へ</button></div>
+      <div class="passBtns"><button type="button" id="passCancel">やめる</button><button type="submit" id="passOk">開く</button></div>
     </form>
   </div>
 
@@ -1853,6 +1857,7 @@ body.side #myDay.closed{position:static;}
   // ── 体育委員: パスコードで入力係になる ──
   function openPass() { el("passErr").textContent = ""; el("passIn").value = ""; el("passDlg").classList.remove("hidden"); setTimeout(() => el("passIn").focus(), 50); }
   el("btnScorer").onclick = openPass;
+  el("btnStaff").onclick = () => { if (mode !== "fb" || !fbInfo.cfg) { location.href = location.pathname.replace(/[^/]*$/, "") + "admin.html"; return; } openPass(); };
   el("passCancel").onclick = () => el("passDlg").classList.add("hidden");
   el("passForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -1863,9 +1868,9 @@ body.side #myDay.closed{position:static;}
       const got = await FirebaseSync.unlockWithPasscode(fbInfo.code, pass);
       if (!got) { el("passErr").textContent = "パスコードがちがいます"; return; }
       location.href = location.pathname.replace(/[^/]*$/, "") + "admin.html?t=" + encodeURIComponent(fbInfo.code)
-        + "&role=input" + (got.venue ? "&venue=" + encodeURIComponent(got.venue) : "") + "#fbk=" + FirebaseSync.encodeConfig(fbInfo.cfg) + "." + got.secret;
+        + (got.venue ? "&role=input&venue=" + encodeURIComponent(got.venue) : "") + "#fbk=" + FirebaseSync.encodeConfig(fbInfo.cfg) + "." + got.secret;
     } catch (err) { el("passErr").textContent = "確認できませんでした（通信を確認してください）"; }
-    finally { ok.disabled = false; ok.textContent = "入力画面へ"; }
+    finally { ok.disabled = false; ok.textContent = "開く"; }
   };
 
   // 体育委員用リンク（#…&pc=パスコード）: 開くだけで自分の会場の入力画面へ

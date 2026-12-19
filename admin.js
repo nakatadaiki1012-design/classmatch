@@ -137,6 +137,19 @@
       el("btnShowTree").textContent = on ? "🌳 ツリーを隠す" : "🌳 ツリーも見る";
       if (on && currentEvent) renderBracket();
     };
+    // 体育委員の画面 → 先生用パスコードで管理画面へ
+    if (el("btnToAdmin")) el("btnToAdmin").onclick = async () => {
+      const pass = (prompt("先生・本部用のパスコードを入れてください") || "").trim(); if (!pass) return;
+      const l = liveCfg(); if (!l?.code) return toast("共有されている大会がありません", "warn", 3000);
+      try {
+        await ensureLiveConn();
+        const got = await FS.unlockWithPasscode(l.code, pass);
+        if (!got) return toast("パスコードがちがいます", "warn", 3000);
+        if (got.venue) return toast(`それは${got.venue}の体育委員用パスコードです。先生用のパスコードを入れてください`, "warn", 4500);
+        try { localStorage.removeItem(ROLE_KEY); localStorage.removeItem(VENUE_KEY); } catch {}
+        location.href = pageDir() + "admin.html";
+      } catch (e) { toast("確認できませんでした（通信を確認してください）", "error", 4000); }
+    };
     if (el("btnQuitInput")) el("btnQuitInput").onclick = () => {
       if (!confirm("入力係をやめて、見るだけの画面に戻りますか？")) return;
       try { localStorage.removeItem(ROLE_KEY); localStorage.removeItem(VENUE_KEY); } catch {}

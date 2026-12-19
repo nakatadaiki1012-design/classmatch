@@ -1330,3 +1330,4 @@ body.roleInput .courtHub .chQb .lgWin[data-w="B"] { grid-row:1; grid-column:2; }
 .mlT td.now { background:#f59e0b; color:#fff; font-size:12px; box-shadow:inset 0 0 0 2px #b45309; }
 @media (min-width:700px){ .mlT { font-size:16px; max-width:640px; } .mlT thead th, .mlT tbody th { font-size:14px; } .mlT thead th:first-child { width:80px; } .mlT td { font-size:20px; } .mlT td small { font-size:12px; } .mlT td.now, .mlT td.yet { font-size:13px; } .mlT .s { width:50px; } }
 .chQs label:last-of-type { flex-direction:column-reverse; }
+body.roleInput #btnToAdmin { padding:4px 8px; min-height:0; font-size:11px; opacity:.6; } body:not(.roleInput) #btnToAdmin { display:none; }
