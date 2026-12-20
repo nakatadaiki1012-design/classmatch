@@ -1663,8 +1663,8 @@
       // Excel「リーグ戦順位入力」と同じ並び: ①A1-B2 ②C1-D2 ③E1-F2 ④A2-B1 ⑤C2-D1 ⑥E2-F1（下位は3位・4位で同じ）
       const seedPairs = (r1, r2) => [["A", r1, "B", r2], ["C", r1, "D", r2], ["E", r1, "F", r2], ["A", r2, "B", r1], ["C", r2, "D", r1], ["E", r2, "F", r1]]
         .map(([x, rx, y, ry]) => [q(x, rx), q(y, ry)]);
-      const tiers = [{ tier: "upper", name: "上位", pairs: seedPairs(1, 2), base: 0, cons: 12, r2: 18, sf: 22, f: 26 },
-                     { tier: "lower", name: "下位", pairs: seedPairs(3, 4), base: 6, cons: 15, r2: 20, sf: 24, f: 27 }];
+      const tiers = [{ tier: "upper", name: "上位", pairs: seedPairs(1, 2), base: 0, cons: 12, r2: 18, sf: 22, f: 27 },
+                     { tier: "lower", name: "下位", pairs: seedPairs(3, 4), base: 6, cons: 15, r2: 20, sf: 24, f: 26 }];
       for (const T of tiers) {
         const ms = [], lms = [], P = T.pairs;
         const num = (n) => ({ matchNum: n, scheduledStart: kyAt(cfg.d2, cfg.start, (n - 1) * (cfg.d2Min + cfg.d2Gap)), court });
@@ -1705,54 +1705,45 @@
     [[1, cfg.d1], [2, cfg.d2]].forEach(([day, date]) => events.push(buildDodge(day, date, cfg, dPos, blankM)));
     return events;
   }
-  // 24チーム: 1回戦 ①〜⑫ → 2回戦 ⑲〜㉒（①⑥⑦⑫の勝者は準々決勝へ）→ 準々決勝 ㉕〜㉘ → 準決勝 ㉛㉜ → 決勝 ㉞
-  // 1回戦敗退トーナメント: ⑬〜⑱ → ㉓㉔（⑬⑱の勝者は次へ）→ ㉙㉚ → 決勝 ㉝（Excel「ドッジボールトーナメント」と同じ形・時刻）
+  // ドッジボール（マニュアルの表と同じ・全29試合）: 1回戦 ①〜⑫ → 1回戦敗者戦 ⑬〜⑱（①負vs②負 … ⑪負vs⑫負、1試合ずつ）
+  // → 2回戦 ⑲〜㉒（②勝vs③勝・④勝vs⑤勝・⑧勝vs⑨勝・⑩勝vs⑪勝）→ ㉓①勝vs⑲勝 ㉔⑥勝vs⑳勝 ㉕⑦勝vs㉑勝 ㉖⑫勝vs㉒勝 → 準決勝 ㉗㉘ → 決勝 ㉙
+  // 1日目の対戦カード（マニュアル「男女混合ドッジボール1日目」）。クラスがそろっていればこの通り、なければ番号順
+  const DODGE_D1 = [["3-8", "2-4"], ["1-4", "2-5"], ["1-7", "3-7"], ["3-1", "2-2"], ["2-7", "1-8"], ["2-3", "3-5"], ["3-4", "2-8"], ["1-1", "2-6"], ["1-3", "3-6"], ["3-3", "1-2"], ["2-1", "1-5"], ["1-6", "3-2"]];
   function buildDodge(day, date, cfg, pos, blankM) {
-    const court = "武道場", MIN = 4, GAP = 2;
+    const court = "武道場", MIN = day === 1 ? 4 : 5, GAP = 2;      // 1日目 4分＋2分、2日目 5分＋2分
     const num = (n) => ({ matchNum: n, scheduledStart: kyAt(date, cfg.start, (n - 1) * (MIN + GAP)), court });
-    const T = (i) => pos[i - 1] || null;                       // 番号 i のクラス
-    const nx = (r, s, L) => ({ nextMatchKey: `${L ? "L" : "R"}${r + 1}-${s >> 1}`, nextSlot: s % 2 ? "B" : "A" });
+    const dig = (c) => { const m = /^(\d+)\D+(\d+)/.exec(c || ""); return m ? m[1] + "-" + m[2] : c; };
+    const classes = state.tournament.classes || [], byDig = {}; classes.forEach(c => byDig[dig(c)] = c);
+    const useCards = DODGE_D1.every(p => byDig[p[0]] && byDig[p[1]]);
+    // card(n) = 第n試合（1回戦 ①〜⑫）の2クラス
+    const card = (n) => useCards ? [byDig[DODGE_D1[n - 1][0]], byDig[DODGE_D1[n - 1][1]]] : [pos[2 * n - 2] || null, pos[2 * n - 1] || null];
+    const nx = (r, s) => ({ nextMatchKey: `R${r + 1}-${s >> 1}`, nextSlot: s % 2 ? "B" : "A" });
     const ms = [], lms = [];
-    // 1回戦（16枠）: 相手なしの枠は 2回戦で直接対戦する①⑥⑦⑫のクラス
-    const r1 = { 2: [2, 3, 4], 3: [3, 5, 6], 4: [4, 7, 8], 5: [5, 9, 10], 10: [8, 15, 16], 11: [9, 17, 18], 12: [10, 19, 20], 13: [11, 21, 22] };
-    const byeTeam = { 0: 1, 1: 2, 6: 11, 7: 12, 8: 13, 9: 14, 14: 23, 15: 24 };
+    // 1回戦（16枠）: ②〜⑤・⑧〜⑪ はここ。①⑥⑦⑫ は相手なしの枠を通って 2回戦の枠で対戦する
+    const r1 = { 2: 2, 3: 3, 4: 4, 5: 5, 10: 8, 11: 9, 12: 10, 13: 11 };
+    const bye = { 0: [1, 0], 1: [1, 1], 6: [6, 0], 7: [6, 1], 8: [7, 0], 9: [7, 1], 14: [12, 0], 15: [12, 1] };
     for (let s = 0; s < 16; s++) {
       const m = blankM(Object.assign({ round: 1, slot: s, court }, nx(1, s)));
-      if (r1[s]) Object.assign(m, num(r1[s][0]), { teamA: T(r1[s][1]), teamB: T(r1[s][2]) });
-      else Object.assign(m, { teamA: T(byeTeam[s]), isBye: true, state: "final", winner: "A", matchNum: null });
+      if (r1[s]) { const c = card(r1[s]); Object.assign(m, num(r1[s]), { teamA: c[0], teamB: c[1] }); }
+      else Object.assign(m, { teamA: card(bye[s][0])[bye[s][1]], isBye: true, state: "final", winner: "A", matchNum: null });
       ms.push(m);
     }
-    // 2回戦（8枠）: ①⑥⑦⑫ はここで1回戦をする
-    const r2 = { 0: [1, 1, 2], 1: [19], 2: [20], 3: [6, 11, 12], 4: [7, 13, 14], 5: [21], 6: [22], 7: [12, 23, 24] };
+    const r2 = { 0: 1, 1: 19, 2: 20, 3: 6, 4: 7, 5: 21, 6: 22, 7: 12 };
     for (let s = 0; s < 8; s++) {
-      const m = blankM(Object.assign({ round: 2, slot: s }, nx(2, s), num(r2[s][0])));
-      if (r2[s].length === 3) Object.assign(m, { teamA: T(r2[s][1]), teamB: T(r2[s][2]) });
+      const m = blankM(Object.assign({ round: 2, slot: s }, nx(2, s), num(r2[s])));
+      if (r2[s] <= 12) { const c = card(r2[s]); Object.assign(m, { teamA: c[0], teamB: c[1] }); }
       ms.push(m);
     }
-    [25, 26, 27, 28].forEach((n, s) => ms.push(blankM(Object.assign({ round: 3, slot: s }, nx(3, s), num(n)))));
-    [31, 32].forEach((n, s) => ms.push(blankM(Object.assign({ round: 4, slot: s }, nx(4, s), num(n)))));
-    ms.push(blankM(Object.assign({ round: 5, slot: 0 }, num(34))));
-    // 1回戦敗退トーナメント（1回戦 ①〜⑫ の負けどうし）
+    [23, 24, 25, 26].forEach((n, s) => ms.push(blankM(Object.assign({ round: 3, slot: s }, nx(3, s), num(n)))));
+    [27, 28].forEach((n, s) => ms.push(blankM(Object.assign({ round: 4, slot: s }, nx(4, s), num(n)))));
+    ms.push(blankM(Object.assign({ round: 5, slot: 0 }, num(29))));
+    // 1回戦敗者戦（①負vs②負 … ⑪負vs⑫負）
     const first = { 1: "R2-0", 2: "R1-2", 3: "R1-3", 4: "R1-4", 5: "R1-5", 6: "R2-3", 7: "R2-4", 8: "R1-10", 9: "R1-11", 10: "R1-12", 11: "R1-13", 12: "R2-7" };
-    const lose = (m, a, b) => Object.assign(m, { lsrcA: first[a], lsrcB: first[b], qA: `${circled(a)}の負け`, qB: `${circled(b)}の負け` });
-    const l1 = { 2: [14, 3, 4], 3: [15, 5, 6], 4: [16, 7, 8], 5: [17, 9, 10] };
-    for (let s = 0; s < 8; s++) {
-      const m = blankM(Object.assign({ round: 1, slot: s, isLoserMatch: true, court }, nx(1, s, true)));
-      if (l1[s]) { Object.assign(m, num(l1[s][0])); lose(m, l1[s][1], l1[s][2]); }
-      else Object.assign(m, { isBye: true, state: "final", winner: "A", matchNum: null });
-      lms.push(m);
-    }
-    const l2 = { 0: [13, 1, 2], 1: [23], 2: [24], 3: [18, 11, 12] };
-    for (let s = 0; s < 4; s++) {
-      const m = blankM(Object.assign({ round: 2, slot: s, isLoserMatch: true }, nx(2, s, true), num(l2[s][0])));
-      if (l2[s].length === 3) lose(m, l2[s][1], l2[s][2]);
-      lms.push(m);
-    }
-    [29, 30].forEach((n, s) => lms.push(blankM(Object.assign({ round: 3, slot: s, isLoserMatch: true }, nx(3, s, true), num(n)))));
-    lms.push(blankM(Object.assign({ round: 4, slot: 0, isLoserMatch: true }, num(33))));
+    [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]].forEach(([a, b], i) => lms.push(blankM(Object.assign({ round: 1, slot: i, isLoserMatch: true,
+      lsrcA: first[a], lsrcB: first[b], qA: `${circled(a)}の負け`, qB: `${circled(b)}の負け` }, num(13 + i)))));
     return { id: `d${day}-dodge-X`, sportName: "ドッジ", gender: "X", format: "tournament", day, rain: "rain", refAuto: "next",
       ...(day === 2 ? { pointTier: "upper" } : {}),
-      venue: `dodge#${day}`, fixedSchedule: true, loserLabel: "1回戦敗退トーナメント",
+      venue: `dodge#${day}`, fixedSchedule: true, loserLabel: "1回戦敗者戦",
       settings: { matchMinutes: MIN, turnoverMinutes: GAP, courts: court, startTime: cfg.start, moveMinutes: 0 },
       matches: ms, loserMatches: lms };
   }
