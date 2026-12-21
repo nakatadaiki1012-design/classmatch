@@ -397,9 +397,34 @@ function overallPlan(out, stamp) {
   return P;
 }
 
+/** 山型のモニター（1画面）: 競技ごとに、縦型のトーナメント表を並べる（バスケ・卓球は 2×2、ドッジは1つ）。シートに依存しない */
+function bracketBoard(out, sport, stamp) {
+  var plans = bracketPlan(out).filter(function (P) { return P.title.split(' ')[1] === sport; });
+  if (sport === 'ドッジ' && plans.length > 1) {      // 2日目が始まっていれば2日目、まだなら1日目
+    var d1 = plans[0], d2 = plans[1], won = function (P) { return P.list.some(function (m) { return m.winner; }); }, all = function (P) { return P.list.every(function (m) { return m.winner; }); };
+    plans = [won(d2) || all(d1) ? d2 : d1];
+  }
+  var B = { rows: 1, cols: 0, cells: [], v: [], h: [], titles: [], head: (ICON[sport] || '') + ' ' + sport + '　トーナメント' + (stamp ? '　　　更新 ' + stamp : ''), accent: ACCENT[sport] || NAVY };
+  var sexOf = function (P) { return /男子/.test(P.title) ? 0 : 1; };
+  plans = plans.map(function (P, i) { return [P, i]; }).sort(function (x, y) { return (sexOf(x[0]) - sexOf(y[0])) || (x[1] - y[1]); }).map(function (x) { return x[0]; });   // 男子を上に
+  var per = plans.length > 1 ? 2 : 1, c0 = 0, r0 = 1, tall = 0;
+  plans.forEach(function (P, i) {
+    var L = bracketLayoutV(P.defs, P.root, P.list);
+    if (i % per === 0) { c0 = 0; r0 = B.rows; tall = 0; }
+    B.titles.push({ r: r0, c: c0, cs: L.cols, text: P.title.replace(/^\d日目 \S+ /, P.title.charAt(0) + '日目　').replace(' ', '　'), sex: /女子/.test(P.title) ? 'F' : /男子/.test(P.title) ? 'M' : '' });
+    L.cells.forEach(function (c) { B.cells.push({ r: r0 + 1 + c.r, c: c0 + c.c, text: c.text, kind: c.kind, al: c.al }); });
+    L.v.forEach(function (x) { B.v.push({ c: c0 + x.c, r1: r0 + 1 + x.r1, r2: r0 + 1 + x.r2, k: x.k }); });
+    L.h.forEach(function (x) { B.h.push({ r: r0 + 1 + x.r, c1: c0 + x.c1, c2: c0 + x.c2, k: x.k }); });
+    tall = Math.max(tall, L.rows); B.cols = Math.max(B.cols, c0 + L.cols); B.rows = Math.max(B.rows, r0 + 1 + tall + 1);
+    c0 += L.cols + 1;
+  });
+  B.cols += 1;      // 右はしの「第◯試合」の文字が切れないように1列あける
+  return B;
+}
+
 // ───────── ファイルとシートの読み書き ─────────
 // ファイルは5つ: 管理用（このスクリプトが入っているもの・先生だけ）／入力用（競技ごと・リンクを知っている人が入力）／閲覧用（みんなが見る）
-var S_BR = '山型', S_BRV = '山型（縦）', S_MON = 'モニター_';
+var S_BR = '山型', S_BRV = '山型（縦）', S_MON = 'モニター_', S_MONB = 'モニター山型_';
 var S_IN = '入力', S_LG = 'リーグ表', S_TN = 'トーナメント', S_OV = '総合', S_LOT = 'くじ', S_HOW = '使い方', S_LINK = 'リンク';
 var HEAD = ['日', '種目', '男女', 'No', '時刻', '会場', '区分', 'クラスA', '点A', '点B', 'クラスB', '勝ち（選ぶ）', '結果（自動）'];
 var WIDTH = [36, 64, 48, 40, 56, 78, 104, 76, 52, 52, 76, 130, 130];
@@ -519,22 +544,22 @@ function build_(fresh, keep) {
     ['■ 入力する人（体育委員）'], ['もらったリンクを開く。時間の順に並んでいます。黄色い欄だけ入力できます'],
     ['リーグ戦（1日目）: 黄色い 点A・点B に点数を入れる（例 12 と 8）。同点は引き分け。右の「結果（自動）」で確かめる'],
     ['トーナメント: 黄色い「勝ち（選ぶ）」を押して、勝ったクラスを選ぶ（点数も入れたいときは 点A・点B に）。棄権はリーグでも「勝ち（選ぶ）」で選べます'],
-    ['■ 見る人'], ['「リーグ表」「山型」「山型（縦）」「トーナメント」「総合」のほか、「モニター_◯◯」は1画面におさまる出しっぱなし用です（F11 で全画面、表示→ズームで大きさを合わせる）'],
+    ['■ 見る人'], ['「リーグ表」「山型」「山型（縦）」「トーナメント」「総合」のほか、「モニター_◯◯」（順位）「モニター山型_◯◯」（勝ち上がり）は1画面におさまる出しっぱなし用です（F11 で全画面、表示→ズームで大きさを合わせる）'],
     ['■ 先生'], ['同じ成績で順位が決まらないリーグは「くじ」と出ます。くじを引いて「くじ」シートに順番を書くと、2日目の枠が埋まります'],
     ['表が変わらないときは、メニュー「クラスマッチ」→「表を更新する」。入力用のリンクが生徒にもれたら「入力用のリンクを作り直す」']];
   how.getRange(1, 1, txt.length, 1).setValues(txt).setFontSize(13).setWrap(true); how.setColumnWidth(1, 900);
   ss.getSheets().forEach(function (x) { if ([S_LOT, S_HOW, S_LINK].indexOf(x.getName()) < 0 && ss.getSheets().length > 1) { try { ss.deleteSheet(x); } catch (e) { } } });
   recalcCore_();
   // 閲覧用: いらないシートを消して並べる
-  var order = [S_LG, S_BR, S_BRV, S_TN, S_OV].concat(sports.map(function (sp) { return S_MON + sp; }), [S_MON + '総合']);
+  var order = [S_LG, S_BR, S_BRV, S_TN, S_OV].concat(sports.map(function (sp) { return S_MON + sp; }), sports.map(function (sp) { return S_MONB + sp; }), [S_MON + '総合']);
   VIEW_.getSheets().forEach(function (x) { if (order.indexOf(x.getName()) < 0 && VIEW_.getSheets().length > 1) { try { VIEW_.deleteSheet(x); } catch (e) { } } });
-  order.forEach(function (nm, i) { var x = VIEW_.getSheetByName(nm); if (!x) return; x.setTabColor(nm.indexOf(S_MON) === 0 ? '#0f172a' : '#2563eb'); try { VIEW_.setActiveSheet(x); VIEW_.moveActiveSheet(i + 1); } catch (e) { } });
+  order.forEach(function (nm, i) { var x = VIEW_.getSheetByName(nm); if (!x) return; x.setTabColor(nm.indexOf('モニター') === 0 ? '#0f172a' : '#2563eb'); try { VIEW_.setActiveSheet(x); VIEW_.moveActiveSheet(i + 1); } catch (e) { } });
   // 共有とリンクの一覧
   var link = adm_(S_LINK); link.clear();
   var data = [['だれに', 'リンク', '共有', 'メモ']], sv = share_(F.view, false);
   data.push(['みんな（見るだけ）', VIEW_.getUrl(), sv || '⚠ 自動で共有できませんでした。開いて右上の「共有」から設定してください', '生徒に配ってよいリンク']);
   sports.forEach(function (sp) { var s = share_(inputs[sp], true); data.push([sp + ' の体育委員（入力）', SpreadsheetApp.openById(inputs[sp]).getUrl(), s || '⚠ 自動で共有できませんでした。開いて右上の「共有」から「編集者」で設定してください', 'この競技の係にだけわたす。生徒全体には見せない']); });
-  order.forEach(function (nm) { if (nm.indexOf(S_MON) === 0) { var x = VIEW_.getSheetByName(nm); if (x) data.push(['教室・廊下の画面（' + nm.replace(S_MON, '') + '）', VIEW_.getUrl() + '#gid=' + x.getSheetId(), sv, '開いたまま出しっぱなしにする。F11 で全画面']); } });
+  order.forEach(function (nm) { if (nm.indexOf('モニター') === 0) { var x = VIEW_.getSheetByName(nm); if (x) data.push(['教室・廊下の画面（' + nm.replace(S_MONB, '山型 ').replace(S_MON, '') + '）', VIEW_.getUrl() + '#gid=' + x.getSheetId(), sv, '開いたまま出しっぱなしにする。F11 で全画面']); } });
   link.getRange(1, 1, data.length, 4).setNumberFormat('@').setValues(data).setFontSize(12).setVerticalAlignment('middle').setWrap(true);
   link.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff');
   [220, 560, 260, 320].forEach(function (w, i) { link.setColumnWidth(i + 1, w); });
@@ -601,8 +626,43 @@ function recalcCore_() {
   writeLeagues_(out); writeTours_(out); writeOverall_(out); writeBrackets_(out); writeBracketsV_(out);
   var stamp = ''; try { stamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'H:mm'); } catch (e) { }
   sportsList_(rows).forEach(function (sp) { paint_(sheet_(S_MON + sp), monitorPlan(out, sp, stamp)); });
+  sportsList_(rows).forEach(function (sp) { paintBracket_(sheet_(S_MONB + sp), bracketBoard(out, sp, stamp)); });
   paint_(sheet_(S_MON + '総合'), overallPlan(out, stamp));
   [S_LG, S_TN, S_OV, S_BR, S_BRV].forEach(function (nm) { try { var x = sheet_(nm); if (x.getLastRow() && x.getLastColumn()) x.getRange(1, 1, x.getLastRow(), x.getLastColumn()).setFontFamily(FONT); } catch (e) { } });
+}
+
+/** bracketBoard の配置をシートに描く */
+function paintBracket_(sh, B) {
+  sh.clear(); sh.setHiddenGridlines(true);
+  try { sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart(); } catch (e) { }
+  if (!B.cols) return;
+  var v = [], bg = [], fc = [], wt = [], sz = [], al = [];
+  for (var r = 0; r < B.rows; r++) { v.push([]); bg.push([]); fc.push([]); wt.push([]); sz.push([]); al.push([]); for (var c = 0; c < B.cols; c++) { v[r].push(''); bg[r].push('#ffffff'); fc[r].push(NAVY); wt[r].push('normal'); sz[r].push(13); al[r].push('center'); } }
+  v[0][0] = B.head; al[0][0] = 'left';
+  B.cells.forEach(function (c) {
+    v[c.r][c.c] = c.text; al[c.r][c.c] = c.al;
+    if (c.kind === 'win') { wt[c.r][c.c] = 'bold'; fc[c.r][c.c] = '#b91c1c'; bg[c.r][c.c] = '#fee2e2'; }
+    else if (c.kind === 'lose') fc[c.r][c.c] = '#94a3b8';
+    else if (c.kind === 'wait') { fc[c.r][c.c] = MUTE; sz[c.r][c.c] = 10; }
+    else if (c.kind === 'name') wt[c.r][c.c] = 'bold';
+    else if (c.kind === 'info') { fc[c.r][c.c] = MUTE; sz[c.r][c.c] = 8; }
+    else if (c.kind === 'champ') { wt[c.r][c.c] = 'bold'; sz[c.r][c.c] = 16; fc[c.r][c.c] = '#92400e'; }
+  });
+  B.titles.forEach(function (t) { v[t.r][t.c] = t.text; al[t.r][t.c] = 'left'; });
+  var rg = sh.getRange(1, 1, B.rows, B.cols);
+  rg.setNumberFormat('@'); rg.setValues(v);
+  rg.setBackgrounds(bg).setFontColors(fc).setFontWeights(wt).setFontSizes(sz).setHorizontalAlignments(al).setVerticalAlignment('middle');
+  try { rg.setFontFamily(FONT); } catch (e) { }
+  var S = SpreadsheetApp.BorderStyle, KIND = { lose: ['#cbd5e1', S.SOLID], none: ['#1e3a5f', S.SOLID_MEDIUM], win: ['#dc2626', S.SOLID_THICK] };
+  ['lose', 'none', 'win'].forEach(function (k) {
+    var a = B.v.filter(function (x) { return x.k === k; }).map(function (x) { return colA1_(x.c) + (x.r1 + 1) + ':' + colA1_(x.c) + (x.r2 + 1); });
+    var b = B.h.filter(function (x) { return x.k === k; }).map(function (x) { return colA1_(x.c1) + (x.r + 1) + ':' + colA1_(x.c2) + (x.r + 1); });
+    if (a.length) sh.getRangeList(a).setBorder(null, null, null, true, null, null, KIND[k][0], KIND[k][1]);
+    if (b.length) sh.getRangeList(b).setBorder(true, null, null, null, null, null, KIND[k][0], KIND[k][1]);
+  });
+  sh.setColumnWidths(1, B.cols, 36); sh.setRowHeights(1, B.rows, 23);
+  sh.getRange(1, 1, 1, B.cols).merge().setBackground(B.accent).setFontColor('#ffffff').setFontWeight('bold').setFontSize(20); sh.setRowHeight(1, 46);
+  B.titles.forEach(function (t) { sh.getRange(t.r + 1, t.c + 1, 1, t.cs).merge().setBackground(t.sex === 'F' ? '#be185d' : t.sex === 'M' ? '#1d4ed8' : NAVY).setFontColor('#ffffff').setFontWeight('bold').setFontSize(14); sh.setRowHeight(t.r + 1, 32); });
 }
 
 /** board_ で作った配置をシートに描く */
@@ -824,4 +884,4 @@ function writeOverall_(out) {
   sh.setRowHeights(1, n, 30); sh.setRowHeight(1, 40); sh.setFrozenRows(3);
 }
 
-if (typeof module !== 'undefined') module.exports = { monitorPlan: monitorPlan, overallPlan: overallPlan, bracketLayoutV: bracketLayoutV, bracketLayout: bracketLayout, bracketPlan: bracketPlan, buildRows: buildRows, compute: compute, standings: standings, resultOf: resultOf, DAY2: DAY2, DODGE_T: DODGE_T };
+if (typeof module !== 'undefined') module.exports = { bracketBoard: bracketBoard, monitorPlan: monitorPlan, overallPlan: overallPlan, bracketLayoutV: bracketLayoutV, bracketLayout: bracketLayout, bracketPlan: bracketPlan, buildRows: buildRows, compute: compute, standings: standings, resultOf: resultOf, DAY2: DAY2, DODGE_T: DODGE_T };
