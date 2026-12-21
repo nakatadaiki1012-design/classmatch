@@ -9,18 +9,25 @@
 
 // ───────── 大会の中身（マニュアルの表と同じ）─────────
 var START = [9, 10];                       // 9:10 開始
+// ★天気: 日ごとに '雨' か '晴'。変えたら setup をもう一度実行（結果は消えます）
+//   雨: バスケ・卓球・ドッジボール ／ 晴: バスケ・バレー・サッカー
+var WEATHER = { 1: '雨', 2: '雨' };
+// 行の並び（結果入力シートの列）
+var C_A = 7, C_SA = 8, C_SB = 9, C_B = 10, C_PICK = 11;
+function sportsOf(day) { return WEATHER[day] === '雨' ? [['バスケ', 'バスケ'], ['卓球', 'バレー']] : [['バスケ', 'バスケ'], ['バレー', 'バレー'], ['サッカー', 'サッカー']]; }   // [表示名, リーグの組の名前]
+function lkey(sp) { return sp === '卓球' ? 'バレー' : sp; }
 var GROUPS = ['A', 'B', 'C', 'D', 'E', 'F'];
 var PAIRS = [[0, 1], [1, 2], [2, 3], [0, 2], [1, 3], [0, 3]];   // A-B, B-C, C-D, A-C, B-D, A-D
 // リーグの組（A,B,C,D の順）
 var LEAGUES = {
   'バスケ|男子': ['3-6,3-8,2-8,1-1', '3-4,3-7,2-7,1-7', '3-1,2-5,2-6,1-6', '3-2,2-1,2-2,1-5', '3-5,2-3,1-2,1-8', '3-3,2-4,1-3,1-4'],
   'バスケ|女子': ['3-7,3-6,2-1,1-5', '3-5,3-2,2-3,1-4', '3-8,2-7,2-6,1-6', '3-4,2-4,2-5,1-7', '3-3,2-2,1-1,1-8', '3-1,2-8,1-3,1-2'],
-  'バレー・卓球|男子': ['3-5,3-6,2-5,1-4', '3-2,3-3,2-6,1-3', '3-4,2-1,2-8,1-2', '3-1,2-2,2-3,1-6', '3-8,2-7,1-7,1-8', '3-7,2-4,1-5,1-1'],
-  'バレー・卓球|女子': ['3-6,3-8,2-8,1-8', '3-7,3-4,2-7,1-7', '3-5,2-5,2-3,1-3', '3-2,2-6,2-1,1-1', '3-1,2-2,1-5,1-4', '3-3,2-4,1-2,1-6'],
+  'バレー|男子': ['3-5,3-6,2-5,1-4', '3-2,3-3,2-6,1-3', '3-4,2-1,2-8,1-2', '3-1,2-2,2-3,1-6', '3-8,2-7,1-7,1-8', '3-7,2-4,1-5,1-1'],
+  'バレー|女子': ['3-6,3-8,2-8,1-8', '3-7,3-4,2-7,1-7', '3-5,2-5,2-3,1-3', '3-2,2-6,2-1,1-1', '3-1,2-2,1-5,1-4', '3-3,2-4,1-2,1-6'],
   'サッカー|男子': ['3-8,3-7,2-4,1-4', '3-1,3-5,2-5,1-7', '3-4,2-2,2-7,1-8', '3-6,2-3,2-8,1-1', '3-3,2-6,1-3,1-2', '3-2,2-1,1-5,1-6'],
   'サッカー|女子': ['3-4,3-3,2-4,1-1', '3-8,3-6,2-3,1-4', '3-1,2-2,2-7,1-5', '3-5,2-1,2-5,1-2', '3-7,2-8,1-8,1-7', '3-2,2-6,1-6,1-3']
 };
-var COURT = { 'バスケ': '体育館', 'バレー・卓球': 'テニスコート／卓球場', 'サッカー': 'グラウンド', 'ドッジ': '武道場' };
+var COURT = { 'バスケ': '体育館', 'バレー': 'テニスコート', '卓球': '卓球場', 'サッカー': 'グラウンド', 'ドッジ': '武道場' };
 // ドッジボール（雨天・男女混合）1回戦 ①〜⑫
 var DODGE = ['3-8,2-4', '1-4,2-5', '1-7,3-7', '3-1,2-2', '2-7,1-8', '2-3,3-5', '3-4,2-8', '1-1,2-6', '1-3,3-6', '3-3,1-2', '2-1,1-5', '1-6,3-2'];
 // 2日目（上位・下位あわせて28試合）: [番号, 区分, A, B]  A1=リーグA1位 / W3=第3試合の勝者 / L3=第3試合の敗者
@@ -51,21 +58,23 @@ function num(v) { return v === '' || v === null || v === undefined || isNaN(Numb
 
 /** 入力シートの最初の中身（見出しをのぞく行の配列）を作る */
 function buildRows() {
-  var rows = [];   // [日, 種目, 男女, No, 時刻, 会場, 区分, A, 結果, B, 点A, 点B]
-  Object.keys(LEAGUES).forEach(function (key) {
-    var sp = key.split('|')[0], g = key.split('|')[1], L = LEAGUES[key].map(function (s) { return s.split(','); });
-    for (var n = 0; n < 36; n++) {
-      var gi = n % 6, p = PAIRS[Math.floor(n / 6)];
-      rows.push([1, sp, g, n + 1, hhmm(n, 5), COURT[sp], 'リーグ' + GROUPS[gi], L[gi][p[0]], '', L[gi][p[1]], '', '']);
-    }
+  var rows = [];   // [日, 種目, 男女, No, 時刻, 会場, 区分, A, 点A, 点B, B, 結果]
+  sportsOf(1).forEach(function (sp) {
+    ['男子', '女子'].forEach(function (g) {
+      var L = LEAGUES[sp[1] + '|' + g].map(function (x) { return x.split(','); });
+      for (var n = 0; n < 36; n++) {
+        var gi = n % 6, p = PAIRS[Math.floor(n / 6)];
+        rows.push([1, sp[0], g, n + 1, hhmm(n, 5), COURT[sp[0]], 'リーグ' + GROUPS[gi], L[gi][p[0]], '', '', L[gi][p[1]], '']);
+      }
+    });
   });
-  Object.keys(LEAGUES).forEach(function (key) {
-    var sp = key.split('|')[0], g = key.split('|')[1];
-    DAY2.forEach(function (d) { rows.push([2, sp, g, d[0], hhmm(d[0] - 1, 7), COURT[sp], d[1], d[2], '', d[3], '', '']); });
+  if (WEATHER[1] === '雨') DODGE_T.forEach(function (d) { rows.push([1, 'ドッジ', '混合', d[0], hhmm(d[0] - 1, 6), COURT['ドッジ'], d[1], d[2], '', '', d[3], '']); });
+  sportsOf(2).forEach(function (sp) {
+    ['男子', '女子'].forEach(function (g) {
+      DAY2.forEach(function (d) { rows.push([2, sp[0], g, d[0], hhmm(d[0] - 1, 7), COURT[sp[0]], d[1], d[2], '', '', d[3], '']); });
+    });
   });
-  [1, 2].forEach(function (day) {
-    DODGE_T.forEach(function (d) { rows.push([day, 'ドッジ', '混合', d[0], hhmm(d[0] - 1, day === 1 ? 6 : 7), COURT['ドッジ'], d[1], d[2], '', d[3], '', '']); });
-  });
+  if (WEATHER[2] === '雨') DODGE_T.forEach(function (d) { rows.push([2, 'ドッジ', '混合', d[0], hhmm(d[0] - 1, 7), COURT['ドッジ'], d[1], d[2], '', '', d[3], '']); });
   return rows;
 }
 
@@ -123,19 +132,21 @@ function compute(rows, lots) {
   lots = lots || {};
   var out = { names: [], leagues: [], tours: [], overall: [] };
   var ev = {};   // '日|種目|男女' → 行の番号の配列
-  rows.forEach(function (r, i) { var k = r[0] + '|' + r[1] + '|' + r[2]; (ev[k] = ev[k] || []).push(i); });
+  var disp = {};   // 表示用の種目名
+  rows.forEach(function (r, i) { var k = r[0] + '|' + lkey(r[1]) + '|' + r[2]; (ev[k] = ev[k] || []).push(i); disp[k] = r[1] + '|' + r[2]; });
   var rankOf = {};   // '種目|男女' → { A1: '3-6', ... }
   // 1日目リーグ
   Object.keys(LEAGUES).forEach(function (key) {
     var idx = ev['1|' + key] || [], L = LEAGUES[key].map(function (s) { return s.split(','); }), ranks = {};
+    if (!idx.length) { rankOf[key] = ranks; return; }
     GROUPS.forEach(function (G, gi) {
       var ms = idx.filter(function (i) { return rows[i][6] === 'リーグ' + G; }).map(function (i) {
-        var r = rows[i]; return { a: r[7], b: r[9], sa: r[10], sb: r[11], res: resultOf(r[8], r[7], r[9], r[10], r[11], true), no: r[3], time: r[4] };
+        var r = rows[i]; return { a: r[C_A], b: r[C_B], sa: r[C_SA], sb: r[C_SB], res: resultOf(r[C_PICK], r[C_A], r[C_B], r[C_SA], r[C_SB], true), no: r[3], time: r[4] };
       });
       var st = standings(L[gi], ms, lots[key + '|' + G]);
       var ok = st.length && st[0].done && !st.some(function (x) { return x.tie; });
       st.forEach(function (x, i) { if (ok) ranks[G + (i + 1)] = x.team; });
-      out.leagues.push({ key: key, group: G, teams: L[gi], st: st, ms: ms });
+      out.leagues.push({ key: key, name: disp['1|' + key] || key, group: G, teams: L[gi], st: st, ms: ms });
     });
     rankOf[key] = ranks;
   });
@@ -144,7 +155,7 @@ function compute(rows, lots) {
   function add(t, p, tier) { if (!t) return; pts[t] = (pts[t] || 0) + p; (medal[t] = medal[t] || []).push(tier); }
   Object.keys(ev).forEach(function (k) {
     var parts = k.split('|'), day = Number(parts[0]), key = parts[1] + '|' + parts[2];
-    if (day === 1 && LEAGUES[key]) return;
+    if (day === 1 && LEAGUES[key] && /^リーグ/.test(String(rows[ev[k][0]][6]))) return;
     var idx = ev[k], byNo = {}, res = {}, nameA = {}, nameB = {};
     idx.forEach(function (i) { byNo[rows[i][3]] = i; });
     var def = parts[1] === 'ドッジ' ? DODGE_T : DAY2, ranks = rankOf[key] || {};
@@ -161,12 +172,12 @@ function compute(rows, lots) {
     var list = [];
     def.slice().sort(function (x, y) { return x[0] - y[0]; }).forEach(function (d) {
       var i = byNo[d[0]]; if (i === undefined) return;
-      var a = resolve(d[2]), b = resolve(d[3]), r = rows[i], w = a && b ? resultOf(r[8], a, b, r[10], r[11], false) : null;
+      var a = resolve(d[2]), b = resolve(d[3]), r = rows[i], w = a && b ? resultOf(r[C_PICK], a, b, r[C_SA], r[C_SB], false) : null;
       if (w) res[d[0]] = { w: w === 'A' ? a : b, l: w === 'A' ? b : a };
       out.names.push({ row: i, a: a || label(d[2]), b: b || label(d[3]), ready: !!(a && b) });
-      list.push({ no: d[0], time: r[4], stage: d[1], a: a || label(d[2]), b: b || label(d[3]), sa: r[10], sb: r[11], winner: res[d[0]] ? res[d[0]].w : '' });
+      list.push({ no: d[0], time: r[4], stage: d[1], a: a || label(d[2]), b: b || label(d[3]), sa: r[C_SA], sb: r[C_SB], winner: res[d[0]] ? res[d[0]].w : '' });
     });
-    out.tours.push({ day: day, key: key, list: list });
+    out.tours.push({ day: day, key: disp[k] || key, list: list });
     // 総合得点（2日目だけ。ドッジは上位あつかい）
     if (day !== 2) return;
     if (parts[1] === 'ドッジ') {
@@ -230,7 +241,8 @@ function bracketPlan(out) {
 // ───────── シートの読み書き ─────────
 var S_BR = '山型';
 var S_IN = '結果入力', S_LG = 'リーグ表', S_TN = 'トーナメント', S_OV = '総合', S_LOT = 'くじ', S_HOW = '使い方';
-var HEAD = ['日', '種目', '男女', 'No', '時刻', '会場', '区分', 'クラスA', '結果（ここを選ぶ）', 'クラスB', '点A(なくてもよい)', '点B(なくてもよい)'];
+var HEAD = ['日', '種目', '男女', 'No', '時刻', '会場', '区分', 'クラスA', '点A', '点B', 'クラスB', '勝ち（選ぶ）'];
+var WIDTH = [36, 64, 48, 40, 56, 78, 104, 76, 52, 52, 76, 130];
 
 function onOpen() { SpreadsheetApp.getUi().createMenu('クラスマッチ').addItem('表を更新する', 'recalc').addItem('最初から作り直す（結果が消えます）', 'setupConfirm').addToUi(); }
 function setupConfirm() { var ui = SpreadsheetApp.getUi(); if (ui.alert('入力した結果をすべて消して作り直します。よろしいですか？', ui.ButtonSet.OK_CANCEL) === ui.Button.OK) setup(); }
@@ -242,22 +254,34 @@ function setup() {
   sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
   sh.getRange(2, 1, rows.length, HEAD.length).setValues(rows);
   sh.getRange(2, 5, rows.length, 1).setNumberFormat('@');
-  sh.getRange(2, 9, rows.length, 1).setBackground('#fff7cc').setHorizontalAlignment('center').setFontWeight('bold');   // 結果（入れる所）
-  sh.getRange(2, 11, rows.length, 2).setBackground('#f1f5f9').setHorizontalAlignment('center');                        // 点数（なくてもよい）
+  var all = sh.getRange(1, 1, rows.length + 1, HEAD.length);
+  all.setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.getRange(1, 1, 1, HEAD.length).setFontSize(11);
+  sh.setRowHeights(1, rows.length + 1, 30);
+  // 入れる所を黄色に: リーグは点A・点B、トーナメントは「勝ち」。もう片方はうすい灰色（使ってもよい）
+  var bg = rows.map(function (r) {
+    var lg = /^リーグ/.test(String(r[6])), row = []; for (var c = 0; c < HEAD.length; c++) row.push(null);
+    row[C_SA] = row[C_SB] = lg ? '#fff3b0' : '#f1f5f9'; row[C_PICK] = lg ? '#f1f5f9' : '#fff3b0';
+    row[C_A] = row[C_B] = '#eef4ff';
+    return row;
+  });
+  sh.getRange(2, 1, rows.length, HEAD.length).setBackgrounds(bg);
+  sh.getRange(2, C_A + 1, rows.length, 1).setFontWeight('bold'); sh.getRange(2, C_B + 1, rows.length, 1).setFontWeight('bold');
+  sh.getRange(2, C_SA + 1, rows.length, 2).setFontSize(14).setFontWeight('bold');
   if (sh.getFilter()) sh.getFilter().remove();
-  sh.getRange(1, 1, rows.length + 1, HEAD.length).createFilter();
-  sh.setColumnWidths(1, 12, 80); sh.setColumnWidth(6, 150); sh.setColumnWidth(7, 110); sh.setColumnWidth(8, 150); sh.setColumnWidth(9, 170); sh.setColumnWidth(10, 150); sh.setColumnWidth(11, 120); sh.setColumnWidth(12, 120);
+  all.createFilter();
+  WIDTH.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   var lot = sheet_(S_LOT); lot.clear();
   lot.getRange(1, 1, 3, 4).setValues([['種目', '男女', 'リーグ', 'くじで決めた順（上の順位から、「,」で区切る）'], ['（例）バスケ', '男子', 'A', '3-6,1-1'], ['', '', '', '']]);
   lot.getRange(1, 1, 1, 4).setFontWeight('bold'); lot.setColumnWidth(4, 360);
   var how = sheet_(S_HOW); how.clear();
   how.getRange(1, 1, 9, 1).setValues([
-    ['■ 入力する人（体育委員）'], ['「結果入力」シートで、自分の会場の行の「結果」（黄色）を押して、勝ったクラスを選ぶだけ。上のフィルタで「種目」「日」をしぼると探しやすい'],
-    ['リーグは「引き分け」も選べます。点数は入れなくてかまいません（入れると得失点差の計算に使われます）'], ['まちがえたら、選び直すか、消してください。あとの試合の組み合わせも自動で直ります'],
+    ['■ 入力する人（体育委員）'], ['リーグ戦（1日目）: 「結果入力」シートの黄色い 点A・点B に点数を入れる（例 12 と 8）。同点は引き分けになります'],
+    ['トーナメント: 黄色い「勝ち（選ぶ）」を押して、勝ったクラスを選ぶ（点数も入れたいときは 点A・点B に）'], ['点数なしの棄権は、リーグでも「勝ち（選ぶ）」で勝ったクラスを選べます。上のフィルタで「種目」「日」をしぼると探しやすい'],
     ['■ 見る人'], ['「リーグ表」… 1日目の星取表と順位　／　「トーナメント」… 2日目・ドッジの勝ち上がり　／　「山型」… 山型のトーナメント表　／　「総合」… 総合得点'],
     ['■ 先生'], ['同じ成績で順位が決まらないリーグは、リーグ表に「くじ」と出ます。くじを引いて「くじ」シートに順番を書くと、2日目の枠が埋まります'],
     ['表が変わらないときは、上のメニュー「クラスマッチ」→「表を更新する」']]);
-  how.setColumnWidth(1, 900);
+  how.setColumnWidth(1, 900); how.getRange(1, 1, 9, 1).setFontSize(12).setWrap(true);
   recalc();
 }
 
@@ -278,16 +302,16 @@ function recalc() {
     });
     var out = compute(rows, lots);
     // トーナメントの行に、決まったクラス名を書きもどす（H列・K列）
-    var colA = rows.map(function (r) { return [r[7]]; }), colB = rows.map(function (r) { return [r[9]]; }), ready = rows.map(function (r) { return r[0] === 1 && r[1] !== 'ドッジ'; });
+    var colA = rows.map(function (r) { return [r[C_A]]; }), colB = rows.map(function (r) { return [r[C_B]]; }), ready = rows.map(function (r) { return /^リーグ/.test(String(r[6])); });
     out.names.forEach(function (n) { colA[n.row] = [n.a]; colB[n.row] = [n.b]; ready[n.row] = n.ready; });
-    sh.getRange(2, 8, rows.length, 1).setValues(colA); sh.getRange(2, 10, rows.length, 1).setValues(colB);
+    sh.getRange(2, C_A + 1, rows.length, 1).setValues(colA); sh.getRange(2, C_B + 1, rows.length, 1).setValues(colB);
     // 「結果」の欄の選択肢を、その試合のクラス名にする（リーグは引き分けも選べる）
     var rules = rows.map(function (r, i) {
       if (!ready[i]) return [null];
       var list = [colA[i][0] + ' の勝ち', colB[i][0] + ' の勝ち']; if (/^リーグ/.test(String(r[6]))) list.push('引き分け');
       return [SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(true).build()];
     });
-    sh.getRange(2, 9, rows.length, 1).setDataValidations(rules);
+    sh.getRange(2, C_PICK + 1, rows.length, 1).setDataValidations(rules);
     writeLeagues_(out); writeTours_(out); writeOverall_(out); writeBrackets_(out);
   } finally { lock.releaseLock(); }
 }
@@ -307,7 +331,7 @@ function writeLeagues_(out) {
   function push(r, b) { data.push(r); bg.push(b || []); }
   var lastKey = '';
   out.leagues.forEach(function (L) {
-    if (L.key !== lastKey) { push(['【' + L.key.replace('|', ' ') + '】'], ['#1e3a5f']); lastKey = L.key; }
+    if (L.key !== lastKey) { push(['【1日目 ' + L.name.replace('|', ' ') + ' リーグ戦】'], ['#1e3a5f']); lastKey = L.key; }
     push(['リーグ' + L.group].concat(L.teams, ['勝', '分', '負', '勝点', '得失', '総得点', '順位']), ['#dbeafe', '#dbeafe', '#dbeafe', '#dbeafe', '#dbeafe', '#e2e8f0', '#e2e8f0', '#e2e8f0', '#e2e8f0', '#e2e8f0', '#e2e8f0', '#e2e8f0']);
     var by = {}; L.st.forEach(function (s) { by[s.team] = s; });
     L.teams.forEach(function (a) {
@@ -327,7 +351,7 @@ function writeLeagues_(out) {
     });
     push(['']);
   });
-  var sh = grid_(S_LG, data, bg); sh.setColumnWidths(1, 12, 78);
+  var sh = grid_(S_LG, data, bg); sh.setColumnWidths(1, 5, 84); sh.setColumnWidths(6, 7, 56); sh.getRange(1, 1, data.length, 12).setFontSize(12).setVerticalAlignment('middle'); sh.setRowHeights(1, data.length, 28);
   data.forEach(function (r, i) { if (String(r[0]).indexOf('【') === 0) sh.getRange(i + 1, 1, 1, 12).setFontColor('#ffffff').setFontWeight('bold').setBackground('#1e3a5f').setHorizontalAlignment('left'); });
 }
 
@@ -343,7 +367,7 @@ function writeTours_(out) {
     });
     data.push(['']); bg.push([]);
   });
-  var sh = grid_(S_TN, data, bg); sh.setColumnWidths(1, 8, 90); sh.setColumnWidth(3, 120); sh.setColumnWidth(4, 170); sh.setColumnWidth(7, 170); sh.setColumnWidth(8, 130);
+  var sh = grid_(S_TN, data, bg); [44, 60, 120, 150, 48, 48, 150, 120].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); }); sh.getRange(1, 1, data.length, 8).setFontSize(12).setVerticalAlignment('middle'); sh.setRowHeights(1, data.length, 28);
   data.forEach(function (r, i) { if (String(r[0]).indexOf('【') === 0) sh.getRange(i + 1, 1, 1, 8).setFontColor('#ffffff').setFontWeight('bold').setBackground('#1e3a5f').setHorizontalAlignment('left'); });
 }
 
@@ -380,7 +404,8 @@ function writeBrackets_(out) {
   sh.getRange(1, 1, vals.length, W).setValues(vals).setBackgrounds(bgs).setFontWeights(wts).setVerticalAlignment('bottom');
   if (hA1.length) sh.getRangeList(hA1).setBorder(null, null, true, null, null, null, '#334155', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
   if (vA1.length) sh.getRangeList(vA1).setBorder(null, null, null, true, null, null, '#334155', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
-  for (var c = 0; c < W; c++) sh.setColumnWidth(c + 1, c % 2 ? 16 : 120);
+  for (var c = 0; c < W; c++) sh.setColumnWidth(c + 1, c % 2 ? 18 : 128);
+  sh.getRange(1, 1, vals.length, W).setFontSize(12); sh.setRowHeights(1, vals.length, 24);
   titleRows.forEach(function (r) { sh.getRange(r, 1, 1, W).setBackground('#1e3a5f').setFontColor('#ffffff').setFontWeight('bold'); });
 }
 
@@ -388,7 +413,7 @@ function writeOverall_(out) {
   var data = [['順位', 'クラス', '得点'], ['上位トーナメント 1位6点・2位5点・3位3点 ／ 下位トーナメント 1位4点・2位3点・3位2点', '', '']];
   out.overall.forEach(function (r) { data.push([r.pts ? r.rank : '-', r.team, r.pts]); });
   var sh = grid_(S_OV, data); sh.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
-  sh.getRange(2, 1, 1, 3).merge().setHorizontalAlignment('left').setFontSize(9); sh.setColumnWidth(2, 120);
+  sh.getRange(2, 1, 1, 3).merge().setHorizontalAlignment('left').setFontSize(10); sh.getRange(3, 1, Math.max(1, data.length - 2), 3).setFontSize(13); sh.setColumnWidth(1, 60); sh.setColumnWidth(2, 110); sh.setColumnWidth(3, 70); sh.setRowHeights(1, data.length, 28);
 }
 
 if (typeof module !== 'undefined') module.exports = { bracketLayout: bracketLayout, bracketPlan: bracketPlan, buildRows: buildRows, compute: compute, standings: standings, resultOf: resultOf, DAY2: DAY2, DODGE_T: DODGE_T };
