@@ -251,9 +251,11 @@ function sheet_(name) { var ss = SpreadsheetApp.getActive(); return ss.getSheetB
 function setup() {
   var sh = sheet_(S_IN); sh.clear(); sh.setFrozenRows(1);
   var rows = buildRows();
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();     // 前の版の選択肢が残らないように
+  // 「3-8」が日付（3月8日）に変わらないよう、先に「書式なしテキスト」にしてから書く
+  sh.getRange(1, 1, rows.length + 1, HEAD.length).setNumberFormat('@');
   sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
   sh.getRange(2, 1, rows.length, HEAD.length).setValues(rows);
-  sh.getRange(2, 5, rows.length, 1).setNumberFormat('@');
   var all = sh.getRange(1, 1, rows.length + 1, HEAD.length);
   all.setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
   sh.getRange(1, 1, 1, HEAD.length).setFontSize(11);
@@ -272,6 +274,7 @@ function setup() {
   all.createFilter();
   WIDTH.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   var lot = sheet_(S_LOT); lot.clear();
+  lot.getRange(1, 1, 200, 4).setNumberFormat('@');
   lot.getRange(1, 1, 3, 4).setValues([['種目', '男女', 'リーグ', 'くじで決めた順（上の順位から、「,」で区切る）'], ['（例）バスケ', '男子', 'A', '3-6,1-1'], ['', '', '', '']]);
   lot.getRange(1, 1, 1, 4).setFontWeight('bold'); lot.setColumnWidth(4, 360);
   var how = sheet_(S_HOW); how.clear();
@@ -293,10 +296,10 @@ function recalc() {
   var lock = LockService.getDocumentLock(); try { lock.waitLock(20000); } catch (e) { return; }
   try {
     var sh = sheet_(S_IN), last = sh.getLastRow(); if (last < 2) return;
-    var rows = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
+    var rows = sh.getRange(2, 1, last - 1, HEAD.length).getDisplayValues();     // 見えている文字のまま読む（日付に化けない）
     rows.forEach(function (r) { r[4] = String(r[4]); r[0] = Number(r[0]); r[3] = Number(r[3]); });
     var lots = {}, ls = sheet_(S_LOT), ll = ls.getLastRow();
-    if (ll >= 2) ls.getRange(2, 1, ll - 1, 4).getValues().forEach(function (r) {
+    if (ll >= 2) ls.getRange(2, 1, ll - 1, 4).getDisplayValues().forEach(function (r) {
       if (!r[0] || !r[3] || String(r[0]).indexOf('（例）') === 0) return;
       lots[r[0] + '|' + r[1] + '|' + r[2]] = String(r[3]).split(/[,、\s]+/).filter(String);
     });
@@ -321,7 +324,7 @@ function grid_(name, data, bgs) {
   if (!data.length) return sh;
   var w = Math.max.apply(null, data.map(function (r) { return r.length; }));
   data = data.map(function (r) { r = r.slice(); while (r.length < w) r.push(''); return r; });
-  var rg = sh.getRange(1, 1, data.length, w); rg.setValues(data).setHorizontalAlignment('center');
+  var rg = sh.getRange(1, 1, data.length, w); rg.setNumberFormat('@'); rg.setValues(data.map(function (r) { return r.map(String); })).setHorizontalAlignment('center');
   if (bgs) { bgs = bgs.map(function (r) { r = r.slice(); while (r.length < w) r.push(null); return r; }); rg.setBackgrounds(bgs); }
   return sh;
 }
@@ -401,7 +404,7 @@ function writeBrackets_(out) {
     vals.push(blank()); bgs.push(nul()); wts.push(nor());
   });
   if (!vals.length) return;
-  sh.getRange(1, 1, vals.length, W).setValues(vals).setBackgrounds(bgs).setFontWeights(wts).setVerticalAlignment('bottom');
+  sh.getRange(1, 1, vals.length, W).setNumberFormat('@'); sh.getRange(1, 1, vals.length, W).setValues(vals.map(function (r) { return r.map(String); })).setBackgrounds(bgs).setFontWeights(wts).setVerticalAlignment('bottom');
   if (hA1.length) sh.getRangeList(hA1).setBorder(null, null, true, null, null, null, '#334155', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
   if (vA1.length) sh.getRangeList(vA1).setBorder(null, null, null, true, null, null, '#334155', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
   for (var c = 0; c < W; c++) sh.setColumnWidth(c + 1, c % 2 ? 18 : 128);
