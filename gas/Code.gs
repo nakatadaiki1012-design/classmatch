@@ -288,14 +288,14 @@ function bracketPlan(out) {
 }
 
 // ───────── シートの読み書き ─────────
-var S_BR = '山型', S_BRV = '山型（縦）';
+var S_BR = '山型', S_BRV = '山型（縦）', S_AUTH = '権限';
 var IN_PREFIX = '入力_';
 var S_IN = '結果入力', S_LG = 'リーグ表', S_TN = 'トーナメント', S_OV = '総合', S_LOT = 'くじ', S_HOW = '使い方';
 var HEAD = ['日', '種目', '男女', 'No', '時刻', '会場', '区分', 'クラスA', '点A', '点B', 'クラスB', '勝ち（選ぶ）', '結果（自動）'];
 var WIDTH = [36, 64, 48, 40, 56, 78, 104, 76, 52, 52, 76, 130, 130];
 var NIN = 12;   // 入力として読む列の数（13列目の「結果（自動）」はスクリプトが書く）
 
-function onOpen() { SpreadsheetApp.getUi().createMenu('クラスマッチ').addItem('表を更新する', 'recalc').addItem('最初から作り直す（結果が消えます）', 'setupConfirm').addToUi(); }
+function onOpen() { SpreadsheetApp.getUi().createMenu('クラスマッチ').addItem('表を更新する', 'recalc').addItem('権限を反映する', 'applyAuth').addItem('最初から作り直す（結果が消えます）', 'setupConfirm').addToUi(); }
 function setupConfirm() { var ui = SpreadsheetApp.getUi(); if (ui.alert('入力した結果をすべて消して作り直します。よろしいですか？', ui.ButtonSet.OK_CANCEL) === ui.Button.OK) setup(); }
 function sheet_(name) { var ss = SpreadsheetApp.getActive(); return ss.getSheetByName(name) || ss.insertSheet(name); }
 
@@ -315,7 +315,6 @@ function setup() {
     var rs = rows.filter(function (r) { return r[1] === I.sport; }).sort(function (x, y) { return (x[0] - y[0]) || (x[3] - y[3]) || (x[2] < y[2] ? 1 : -1); });
     var sh = sheet_(I.name); sh.clear(); sh.setFrozenRows(1); sh.setTabColor('#f59e0b');
     sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
-    try { sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) { p.remove(); }); } catch (e) { }
     var n = rs.length, all = sh.getRange(1, 1, n + 1, HEAD.length);
     all.setNumberFormat('@');                                              // 「3-8」が日付にならないように
     sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
@@ -340,8 +339,7 @@ function setup() {
     sh.setColumnWidth(C_A + 1, 84); sh.setColumnWidth(C_B + 1, 84); sh.setColumnWidth(C_SA + 1, 60); sh.setColumnWidth(C_SB + 1, 60); sh.setColumnWidth(NIN + 1, 170);
     // 日の変わり目に太い線
     for (var i = 1; i < n; i++) if (rs[i][0] !== rs[i - 1][0]) sh.getRange(i + 2, 1, 1, HEAD.length).setBorder(true, null, null, null, null, null, '#1e3a5f', SpreadsheetApp.BorderStyle.SOLID_THICK);
-    // 入れる所（点A・点B・勝ち）以外は、ほかの人が書きかえられないように守る
-    try { var pr = sh.protect().setDescription('入力する列だけ編集できます'); pr.setUnprotectedRanges([sh.getRange(2, C_SA + 1, n, 2), sh.getRange(2, C_PICK + 1, n, 1)]); pr.setWarningOnly(true); } catch (e) { }   // 黄色以外を書きかえようとすると注意が出る
+    // 守り（だれがどこを編集できるか）は、最後に applyAuth でまとめて付ける
   });
   var lot = sheet_(S_LOT); lot.clear(); lot.setTabColor('#94a3b8');
   lot.getRange(1, 1, 200, 4).setNumberFormat('@');
@@ -355,18 +353,70 @@ function setup() {
     ['点数なしの棄権は、リーグでも「勝ち（選ぶ）」で選べます。黄色以外のセルを書きかえようとすると注意が出ます（さわらないでください）'],
     ['■ 見る人'], ['「リーグ表」… 1日目の星取表と順位　／　「山型」「山型（縦）」… トーナメントの勝ち上がり（横向き・縦向き）　／　「トーナメント」… 試合の一覧　／　「総合」… 総合得点'],
     ['■ 先生'], ['同じ成績で順位が決まらないリーグは、リーグ表に「くじ」と出ます。くじを引いて「くじ」シートに順番を書くと、2日目の枠が埋まります'],
-    ['表が変わらないときは、上のメニュー「クラスマッチ」→「表を更新する」']]);
+    ['表が変わらないときは、上のメニュー「クラスマッチ」→「表を更新する」。だれが入力できるかは「権限」シートで決めます']]);
   how.setColumnWidth(1, 900); how.getRange(1, 1, 10, 1).setFontSize(13).setWrap(true);
+  authSheet_(rows);
   recalc();
+  installTrigger_();
+  applyAuth();
   // シートの並び: 入力 → リーグ表 → 山型 → トーナメント → 総合 → くじ → 使い方
-  var order = inputSheets_(rows).map(function (I) { return I.name; }).concat([S_LG, S_BR, S_BRV, S_TN, S_OV, S_LOT, S_HOW]);
+  var order = inputSheets_(rows).map(function (I) { return I.name; }).concat([S_LG, S_BR, S_BRV, S_TN, S_OV, S_LOT, S_AUTH, S_HOW]);
   order.forEach(function (nm, i) { var x = ss.getSheetByName(nm); if (x) { ss.setActiveSheet(x); ss.moveActiveSheet(i + 1); } });
   [S_LG, S_BR, S_BRV, S_TN, S_OV].forEach(function (nm) { var x = ss.getSheetByName(nm); if (x) x.setTabColor('#2563eb'); });
   var first = ss.getSheetByName(order[0]); if (first) ss.setActiveSheet(first);
 }
 
-function onEdit(e) {
+/** 入力されたら表を更新する。setup が付ける「インストール型トリガー」で動く（管理者の権限で動くので、守られたセルにも書ける） */
+function onEditTrigger(e) {
   try { var n = e && e.range ? e.range.getSheet().getName() : ''; if (n.indexOf(IN_PREFIX) === 0 || n === S_LOT) recalc(); } catch (err) { }
+}
+function installTrigger_() {
+  var ss = SpreadsheetApp.getActive();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'onEditTrigger') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('onEditTrigger').forSpreadsheet(ss).onEdit().create();
+}
+
+// ───────── 権限（だれがどこを編集できるか）─────────
+/** 「権限」シートを用意する（すでにあれば、書いてあるメールアドレスは残す） */
+function authSheet_(rows) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(S_AUTH), keep = {};
+  if (sh && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) { if (r[0]) keep[r[0]] = r[1]; });
+  sh = sheet_(S_AUTH); sh.clear(); sh.setTabColor('#94a3b8');
+  var data = [['役割', 'メールアドレス（複数は「,」で区切る）', 'できること'], ['管理者', keep['管理者'] || '', '全部（このファイルを作った人は、書かなくても管理者です）']];
+  inputSheets_(rows).forEach(function (I) { data.push([I.name, keep[I.name] || '', I.sport + ' の結果入力だけ（黄色い欄）。空なら、編集できる人ならだれでも入力できます']); });
+  data.push(['参加者（見るだけ）', '', '右上の「共有」で「閲覧者」として共有する（リンクを知っている全員を閲覧者にしてもよい）']);
+  data.push(['', '', 'メールアドレスを書きかえたら、メニュー「クラスマッチ」→「権限を反映する」を押す']);
+  sh.getRange(1, 1, data.length, 3).setNumberFormat('@').setValues(data).setFontSize(12).setVerticalAlignment('middle').setWrap(true);
+  sh.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
+  sh.getRange(2, 2, data.length - 3, 1).setBackground('#fff3b0');
+  sh.setColumnWidth(1, 150); sh.setColumnWidth(2, 420); sh.setColumnWidth(3, 520);
+}
+function emails_(v) { return String(v || '').split(/[,、\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /@/.test(x); }); }
+
+/** 権限を反映する: 管理者＝全部／体育委員＝自分の競技の黄色い欄だけ／そのほか＝見るだけ */
+function applyAuth() {
+  var ss = SpreadsheetApp.getActive(), au = ss.getSheetByName(S_AUTH), map = {};
+  if (au && au.getLastRow() >= 2) au.getRange(2, 1, au.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) { if (r[0]) map[r[0]] = emails_(r[1]); });
+  var admins = map['管理者'] || [], everyone = admins.slice();
+  Object.keys(map).forEach(function (k) { if (k.indexOf(IN_PREFIX) === 0) everyone = everyone.concat(map[k]); });
+  if (everyone.length) { try { ss.addEditors(everyone); } catch (e) { } }           // 入力する人は「編集者」として共有しておく必要がある
+  function lock(pr, who) {                                                         // この保護を編集できる人を「管理者＋who」だけにする
+    try { pr.removeEditors(pr.getEditors()); } catch (e) { }
+    try { if (pr.canDomainEdit()) pr.setDomainEdit(false); } catch (e) { }
+    var list = admins.concat(who || []); if (list.length) { try { pr.addEditors(list); } catch (e) { } }
+  }
+  ss.getSheets().forEach(function (sh) {
+    var P = SpreadsheetApp.ProtectionType;
+    try { sh.getProtections(P.SHEET).forEach(function (p) { p.remove(); }); sh.getProtections(P.RANGE).forEach(function (p) { p.remove(); }); } catch (e) { }
+    var name = sh.getName(), pr = sh.protect().setDescription('管理者だけが編集できます');
+    if (name.indexOf(IN_PREFIX) === 0) {
+      var n = Math.max(1, sh.getLastRow() - 1), inScore = sh.getRange(2, C_SA + 1, n, 2), inPick = sh.getRange(2, C_PICK + 1, n, 1);
+      pr.setUnprotectedRanges([inScore, inPick]);                                  // 黄色い欄だけ開ける
+      var who = map[name] || [];
+      if (who.length) [inScore, inPick].forEach(function (rg) { lock(rg.protect().setDescription(name + ' の担当だけが入力できます'), who); });   // 担当が決まっていれば、その人だけ
+    }
+    lock(pr, []);
+  });
 }
 
 function recalc() {
