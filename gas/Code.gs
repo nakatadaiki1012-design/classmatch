@@ -1,10 +1,11 @@
 /**
  * クラスマッチ（Googleスプレッドシート版）
+ * ファイルは5つ: 管理用（これ。先生だけ）／入力用（競技ごとに1つ）／閲覧用（みんなが見る）
  * 使い方:
- *  1) 新しいスプレッドシートを作る → 拡張機能 → Apps Script → このファイルの中身を全部貼って保存
- *  2) 関数「setup」を1回実行（最初だけ権限の確認が出ます）→ シートが自動で作られます
- *  3) 「結果入力」シートの 点A・点B（同点のトーナメントは「勝ち」に A か B）を入れると、
- *     「リーグ表」「トーナメント」「総合」が自動で更新されます
+ *  1) 新しいスプレッドシート（＝管理用）を作る → 拡張機能 → Apps Script → このファイルの中身を全部貼って保存
+ *  2) 関数「setup」を1回実行（最初だけ権限の確認が出ます）→ 入力用と閲覧用のファイルが自動で作られます
+ *  3) 管理用の「リンク」シートにあるリンクを配る（入力用はその競技の体育委員にだけ）
+ *  4) 入力用の黄色い欄に入れると、閲覧用の表がすべて自動で更新されます
  */
 
 // ───────── 大会の中身（マニュアルの表と同じ）─────────
@@ -178,7 +179,7 @@ function compute(rows, lots) {
       if (w) res[d[0]] = { w: w === 'A' ? a : b, l: w === 'A' ? b : a };
       out.results[i] = w ? (w === 'A' ? a : b) + ' の勝ち' : (a && b && num(r[C_SA]) !== null && num(r[C_SB]) !== null && num(r[C_SA]) === num(r[C_SB]) ? '⚠ 同点: 「勝ち」を選ぶ' : (num(r[C_SA]) === null) !== (num(r[C_SB]) === null) ? '⚠ 点数が片方だけ' : '');
       out.names.push({ row: i, a: a || label(d[2]), b: b || label(d[3]), ready: !!(a && b) });
-      list.push({ no: d[0], time: r[4], stage: d[1], a: a || label(d[2]), b: b || label(d[3]), sa: r[C_SA], sb: r[C_SB], winner: res[d[0]] ? res[d[0]].w : '' });
+      list.push({ no: d[0], time: r[4], stage: d[1], a: a || label(d[2]), b: b || label(d[3]), sa: r[C_SA], sb: r[C_SB], winner: res[d[0]] ? res[d[0]].w : '', ready: !!(a && b) });
     });
     out.tours.push({ day: day, key: disp[k] || key, list: list });
     // 総合得点（2日目だけ。ドッジは上位あつかい）
@@ -287,177 +288,343 @@ function bracketPlan(out) {
   return plan;
 }
 
-// ───────── シートの読み書き ─────────
-var S_BR = '山型', S_BRV = '山型（縦）', S_AUTH = '権限';
-var IN_PREFIX = '入力_';
-var S_IN = '結果入力', S_LG = 'リーグ表', S_TN = 'トーナメント', S_OV = '総合', S_LOT = 'くじ', S_HOW = '使い方';
+// ───────── モニター（出しっぱなし用の1画面レイアウト。シートに依存しない）─────────
+var ACCENT = { 'バスケ': '#ea580c', '卓球': '#059669', 'バレー': '#059669', 'サッカー': '#2563eb', 'ドッジ': '#7c3aed' };
+var ICON = { 'バスケ': '🏀', '卓球': '🏓', 'バレー': '🏐', 'サッカー': '⚽', 'ドッジ': '🤾' };
+var NAVY = '#0f172a', INK = '#1e293b', MUTE = '#64748b', LINE = '#cbd5e1', PAPER = '#f8fafc', GOLD = '#fde68a';
+
+/** セルの集まりを作る道具: { rows, cols, widths, heights, cells:[{r,c,rs,cs,v,bg,fc,b,sz,al}] } */
+function board_(cols) {
+  var P = { rows: 0, cols: cols, widths: [], heights: [], cells: [] };
+  P.row = function (h) { P.heights.push(h); return P.rows++; };
+  P.put = function (r, c, v, st, cs) { var o = { r: r, c: c, rs: 1, cs: cs || 1, v: v === null || v === undefined ? '' : String(v) }; st = st || {}; for (var k in st) o[k] = st[k]; P.cells.push(o); return o; };
+  return P;
+}
+/** トーナメントの 優勝・2位・3位 と 次の試合 */
+function podium_(list, fin, semi, re) {
+  var by = {}; list.forEach(function (m) { by[m.no] = m; });
+  function loser(m) { return m && m.winner ? (m.winner === m.a ? m.b : m.a) : ''; }
+  var f = by[fin], third = semi.map(function (n) { return loser(by[n]); }).filter(String);
+  var mine = list.filter(function (m) { return !re || re.test(m.stage); });
+  var left = mine.filter(function (m) { return !m.winner; }), next = left.filter(function (m) { return m.ready; })[0];
+  return { first: f && f.winner || '', second: loser(f), third: third, left: left.length, next: next || null };
+}
+function podiumText_(p) { return '🥇 ' + (p.first || '―') + '　　🥈 ' + (p.second || '―') + '　　🥉 ' + (p.third.length ? p.third.join('・') : '―'); }
+function nextText_(p) { return p.first ? '全試合 終了' : p.next ? '次の試合　' + p.next.time + '　' + p.next.a + ' vs ' + p.next.b + '（' + p.next.stage.replace(/^(上位|下位)・/, '') + '）' : p.left ? 'これから（残り ' + p.left + ' 試合）' : ''; }
+
+/** 競技ごとのモニター: 1日目のリーグ順位（男子・女子 × 6リーグ）＋ 2日目のトーナメントのようす */
+function monitorPlan(out, sport, stamp) {
+  var ac = ACCENT[sport] || NAVY, G = 6, per = 4, cols = G * per + (G - 1), P = board_(cols), key = lkey(sport);
+  for (var g = 0; g < G; g++) { P.widths.push(44, 100, 58, 58); if (g < G - 1) P.widths.push(14); }
+  var r = P.row(52); P.put(r, 0, (ICON[sport] || '') + ' ' + sport + (stamp ? '　　　更新 ' + stamp : ''), { bg: ac, fc: '#ffffff', b: 1, sz: 22, al: 'left' }, cols);
+  function section(t) { var r = P.row(10); r = P.row(30); P.put(r, 0, t, { bg: NAVY, fc: '#ffffff', b: 1, sz: 13, al: 'left' }, cols); }
+  var tours = out.tours.filter(function (T) { return T.key.split('|')[0] === sport; });
+  if (sport === 'ドッジ') {
+    // ドッジは日ごとに別のトーナメント。2日目が始まっていれば2日目、まだなら1日目を出す
+    var d1 = tours.filter(function (T) { return T.day === 1; })[0], d2 = tours.filter(function (T) { return T.day === 2; })[0];
+    var T = d2 && (!d1 || d2.list.some(function (m) { return m.winner; }) || d1.list.every(function (m) { return m.winner; })) ? d2 : (d1 || d2);
+    if (!T) return P;
+    var p = podium_(T.list, 29, [27, 28]), short = function (x) { return String(x).replace(/^第(\d+)試合の/, '($1)'); };
+    section(T.day + '日目　トーナメント' + (T.day === 1 ? '' : '　　　総合得点に入ります'));
+    r = P.row(6); r = P.row(50); P.put(r, 0, podiumText_(p), { bg: p.first ? GOLD : PAPER, fc: INK, b: 1, sz: 22, box: 1 }, cols);
+    r = P.row(32); P.put(r, 0, nextText_(p), { bg: '#ffffff', fc: MUTE, sz: 14, box: 1 }, cols);
+    [['1回戦', /^1回戦$/], ['2回戦', /^2回戦$/], ['準々決勝', /^準々決勝$/], ['準決勝 ・ 決勝', /^(準決勝|決勝)$/]].forEach(function (S) {
+      var ms = T.list.filter(function (m) { return S[1].test(m.stage); }); if (!ms.length) return;
+      r = P.row(8); r = P.row(24); P.put(r, 0, S[0], { bg: '#e2e8f0', fc: INK, b: 1, sz: 11, al: 'left' }, cols);
+      for (var i = 0; i < ms.length; i += G) {
+        r = P.row(40);
+        ms.slice(i, i + G).forEach(function (m, k) {
+          var done = !!m.winner, fin = m.stage === '決勝';
+          P.put(r, k * (per + 1), (fin ? '🏆 ' : '') + (m.winner === m.a ? '○ ' : '') + short(m.a) + ' － ' + short(m.b) + (m.winner === m.b ? ' ○' : ''),
+            { bg: done ? '#dcfce7' : m.ready ? '#ffffff' : PAPER, fc: done ? '#166534' : m.ready ? INK : '#94a3b8', b: done || m.ready ? 1 : 0, sz: m.ready ? 15 : 11, box: 1 }, per);
+        });
+      }
+    });
+    return P;
+  }
+  var Ls = out.leagues.filter(function (L) { return L.key.split('|')[0] === key; });
+  if (Ls.length) section('1日目　リーグ戦　　　黄色 ＝ 上位トーナメントへ（1位・2位）');
+  ['男子', '女子'].forEach(function (sex) {
+    var mine = Ls.filter(function (L) { return L.key.split('|')[1] === sex; }); if (!mine.length) return;
+    var r0 = P.row(6); r0 = P.row(32); var r1 = P.row(22), tr = [P.row(36), P.row(36), P.row(36), P.row(36)];
+    mine.forEach(function (L, g) {
+      var c = g * (per + 1);
+      P.put(r0, c, sex + '　リーグ' + L.group, { bg: sex === '男子' ? '#1d4ed8' : '#be185d', fc: '#ffffff', b: 1, sz: 14 }, per);
+      ['位', 'クラス', '勝点', '得失'].forEach(function (x, k) { P.put(r1, c + k, x, { bg: '#e2e8f0', fc: MUTE, sz: 10 }); });
+      L.st.forEach(function (s, i) {
+        var top = s.played && s.done && !s.tie && s.rank <= 2, bg = s.tie ? '#fed7aa' : top ? GOLD : (i % 2 ? PAPER : '#ffffff');
+        P.put(tr[i], c, s.played ? (s.tie ? 'くじ' : s.rank) : '-', { bg: bg, fc: INK, b: 1, sz: s.tie ? 11 : 16, box: 1 });
+        P.put(tr[i], c + 1, s.team, { bg: bg, fc: INK, b: 1, sz: 18, box: 1 });
+        P.put(tr[i], c + 2, s.pts, { bg: bg, fc: '#1d4ed8', b: 1, sz: 16, box: 1 });
+        P.put(tr[i], c + 3, (s.gd > 0 ? '+' : '') + s.gd, { bg: bg, fc: MUTE, sz: 13, box: 1 });
+      });
+    });
+  });
+  var d2s = tours.filter(function (T) { return T.day === 2; });
+  if (d2s.length) section('2日目　トーナメント');
+  var half = Math.floor(cols / 2);
+  ['男子', '女子'].forEach(function (sex) {
+    var T = d2s.filter(function (T) { return T.key.split('|')[1] === sex; })[0]; if (!T) return;
+    var a = P.row(6); a = P.row(30); var b = P.row(44), c = P.row(30);
+    [['上位', 28, [23, 24], /^上位/], ['下位', 27, [25, 26], /^下位/]].forEach(function (t, k) {
+      var p = podium_(T.list, t[1], t[2], t[3]), c0 = k ? half + 1 : 0, cs = k ? cols - half - 1 : half;
+      P.put(a, c0, sex + '　' + t[0] + 'トーナメント', { bg: sex === '男子' ? '#1d4ed8' : '#be185d', fc: '#ffffff', b: 1, sz: 14 }, cs);
+      P.put(b, c0, podiumText_(p), { bg: p.first ? GOLD : PAPER, fc: INK, b: 1, sz: 19, box: 1 }, cs);
+      P.put(c, c0, nextText_(p), { bg: '#ffffff', fc: MUTE, sz: 13, box: 1 }, cs);
+    });
+  });
+  return P;
+}
+
+/** 総合のモニター: 8クラスずつ3列 */
+function overallPlan(out, stamp) {
+  var B = 3, per = Math.ceil(out.overall.length / B), cols = B * 3 + (B - 1), P = board_(cols);
+  for (var g = 0; g < B; g++) { P.widths.push(110, 170, 120); if (g < B - 1) P.widths.push(36); }
+  var any = out.overall.some(function (x) { return x.pts > 0; });
+  var r = P.row(56); P.put(r, 0, '🏆 総合順位' + (stamp ? '　　　更新 ' + stamp : ''), { bg: NAVY, fc: '#ffffff', b: 1, sz: 24, al: 'left' }, cols);
+  r = P.row(10); r = P.row(26);
+  for (g = 0; g < B; g++) ['順位', 'クラス', '得点'].forEach(function (x, k) { P.put(r, g * 4 + k, x, { bg: '#e2e8f0', fc: MUTE, sz: 11 }); });
+  for (var i = 0; i < per; i++) {
+    r = P.row(54);
+    for (g = 0; g < B; g++) {
+      var x = out.overall[g * per + i]; if (!x) continue;
+      var on = any && x.pts > 0, bg = on && x.rank === 1 ? GOLD : on && x.rank === 2 ? '#e2e8f0' : on && x.rank === 3 ? '#fed7aa' : (i % 2 ? PAPER : '#ffffff');
+      P.put(r, g * 4, on ? (x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] + ' ' : '') + x.rank + '位' : '-', { bg: bg, fc: INK, b: 1, sz: 18, box: 1 });
+      P.put(r, g * 4 + 1, x.team, { bg: bg, fc: INK, b: 1, sz: 24, box: 1 });
+      P.put(r, g * 4 + 2, x.pts, { bg: bg, fc: '#1d4ed8', b: 1, sz: 26, box: 1 });
+    }
+  }
+  return P;
+}
+
+// ───────── ファイルとシートの読み書き ─────────
+// ファイルは5つ: 管理用（このスクリプトが入っているもの・先生だけ）／入力用（競技ごと・リンクを知っている人が入力）／閲覧用（みんなが見る）
+var S_BR = '山型', S_BRV = '山型（縦）', S_MON = 'モニター_';
+var S_IN = '入力', S_LG = 'リーグ表', S_TN = 'トーナメント', S_OV = '総合', S_LOT = 'くじ', S_HOW = '使い方', S_LINK = 'リンク';
 var HEAD = ['日', '種目', '男女', 'No', '時刻', '会場', '区分', 'クラスA', '点A', '点B', 'クラスB', '勝ち（選ぶ）', '結果（自動）'];
 var WIDTH = [36, 64, 48, 40, 56, 78, 104, 76, 52, 52, 76, 130, 130];
 var NIN = 12;   // 入力として読む列の数（13列目の「結果（自動）」はスクリプトが書く）
+var FONT = 'Noto Sans JP';
+var VIEW_ = null;   // 表を書く先（閲覧用ファイル）
 
-function onOpen() { SpreadsheetApp.getUi().createMenu('クラスマッチ').addItem('表を更新する', 'recalc').addItem('権限を反映する', 'applyAuth').addItem('最初から作り直す（結果が消えます）', 'setupConfirm').addToUi(); }
-function setupConfirm() { var ui = SpreadsheetApp.getUi(); if (ui.alert('入力した結果をすべて消して作り直します。よろしいですか？', ui.ButtonSet.OK_CANCEL) === ui.Button.OK) setup(); }
-function sheet_(name) { var ss = SpreadsheetApp.getActive(); return ss.getSheetByName(name) || ss.insertSheet(name); }
+function props_() { return PropertiesService.getScriptProperties(); }
+function ids_() { try { return JSON.parse(props_().getProperty('FILES') || '{}'); } catch (e) { return {}; } }
+function open_(id) { try { return id ? SpreadsheetApp.openById(id) : null; } catch (e) { return null; } }
+function admin_() { var id = ids_().admin; return open_(id) || SpreadsheetApp.getActive(); }
+function adm_(name) { var ss = admin_(); return ss.getSheetByName(name) || ss.insertSheet(name); }
+/** 閲覧用ファイルのシート（なければ作る。山型が横に長いので列を足しておく） */
+function sheet_(name) {
+  var ss = VIEW_ || (VIEW_ = open_(ids_().view)); if (!ss) throw new Error('閲覧用のファイルがありません。メニュー「クラスマッチ」→「最初から作り直す」を実行してください');
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  if (sh.getMaxColumns() < 60) sh.insertColumnsAfter(sh.getMaxColumns(), 60 - sh.getMaxColumns());
+  return sh;
+}
+function sportsList_(rows) { var seen = []; rows.forEach(function (r) { if (seen.indexOf(r[1]) < 0) seen.push(r[1]); }); return seen; }
 
-/** 入力シートの一覧（競技ごと）: [{name, sport}] */
-function inputSheets_(rows) {
-  var seen = [], list = [];
-  rows.forEach(function (r) { if (seen.indexOf(r[1]) < 0) { seen.push(r[1]); list.push({ name: IN_PREFIX + r[1], sport: r[1] }); } });
-  return list;
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('クラスマッチ').addItem('表を更新する', 'recalc').addItem('入力用のリンクを作り直す（もれたとき）', 'relinkConfirm').addItem('最初から作り直す（結果が消えます）', 'setupConfirm').addToUi();
+}
+function setupConfirm() { var ui = SpreadsheetApp.getUi(); if (ui.alert('入力した結果をすべて消して作り直します（リンクは変わりません）。よろしいですか？', ui.ButtonSet.OK_CANCEL) === ui.Button.OK) setup(); }
+function relinkConfirm() { var ui = SpreadsheetApp.getUi(); if (ui.alert('入力用のファイルを新しく作り直します。今のリンクは使えなくなります（入力済みの結果は引きつぎます）。よろしいですか？', ui.ButtonSet.OK_CANCEL) === ui.Button.OK) relink(); }
+
+/** リンクを知っている人に共有する。学校の設定でできないときは false */
+function share_(id, edit) {
+  try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, edit ? DriveApp.Permission.EDIT : DriveApp.Permission.VIEW); return 'リンクを知っている全員'; } catch (e) { }
+  try { DriveApp.getFileById(id).setSharing(DriveApp.Access.DOMAIN_WITH_LINK, edit ? DriveApp.Permission.EDIT : DriveApp.Permission.VIEW); return '学校のアカウントでリンクを知っている人'; } catch (e) { }
+  return '';
 }
 
-function setup() {
-  var ss = SpreadsheetApp.getActive(), rows = buildRows();
-  // 前の版のシートを片づける
-  ss.getSheets().forEach(function (x) { var n = x.getName(); if ((n === S_IN || n.indexOf(IN_PREFIX) === 0) && ss.getSheets().length > 1) ss.deleteSheet(x); });
-  inputSheets_(rows).forEach(function (I) {
-    // 時間の順（日 → 試合番号 → 男子・女子）に並べる
-    var rs = rows.filter(function (r) { return r[1] === I.sport; }).sort(function (x, y) { return (x[0] - y[0]) || (x[3] - y[3]) || (x[2] < y[2] ? 1 : -1); });
-    var sh = sheet_(I.name); sh.clear(); sh.setFrozenRows(1); sh.setTabColor('#f59e0b');
-    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
-    var n = rs.length, all = sh.getRange(1, 1, n + 1, HEAD.length);
-    all.setNumberFormat('@');                                              // 「3-8」が日付にならないように
-    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
-    sh.getRange(2, 1, n, NIN).setValues(rs);
-    all.setFontSize(13).setHorizontalAlignment('center').setVerticalAlignment('middle');
-    sh.setRowHeights(1, n + 1, 32);
-    var bg = rs.map(function (r, i) {
-      var lg = /^リーグ/.test(String(r[6])), row = [], slot = Math.floor(i / 2) % 2;       // 男子・女子の2行ごとに、うすく色を変える
-      for (var c = 0; c < NIN; c++) row.push(slot ? '#f8fafc' : '#ffffff');
-      row[C_SA] = row[C_SB] = lg ? '#fff3b0' : '#e2e8f0'; row[C_PICK] = lg ? '#e2e8f0' : '#fff3b0';
-      row[C_A] = row[C_B] = '#dbeafe';
-      return row;
-    });
-    sh.getRange(2, 1, n, NIN).setBackgrounds(bg);
-    sh.getRange(2, C_A + 1, n, 1).setFontWeight('bold').setFontSize(15); sh.getRange(2, C_B + 1, n, 1).setFontWeight('bold').setFontSize(15);
-    // 点数は 0〜99 の整数だけ（それ以外は入らない）
-    sh.getRange(2, C_SA + 1, n, 2).setNumberFormat('0').setFontSize(16).setFontWeight('bold')
-      .setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(0, 99).setAllowInvalid(false).setHelpText('0〜99 の数字を入れてください').build());
-    sh.getRange(2, NIN + 1, n, 1).setFontWeight('bold');
-    sh.hideColumns(2); sh.hideColumns(6);                                  // 種目・会場はこのシートでは同じなので隠す
-    WIDTH.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
-    sh.setColumnWidth(C_A + 1, 84); sh.setColumnWidth(C_B + 1, 84); sh.setColumnWidth(C_SA + 1, 60); sh.setColumnWidth(C_SB + 1, 60); sh.setColumnWidth(NIN + 1, 170);
-    // 日の変わり目に太い線
-    for (var i = 1; i < n; i++) if (rs[i][0] !== rs[i - 1][0]) sh.getRange(i + 2, 1, 1, HEAD.length).setBorder(true, null, null, null, null, null, '#1e3a5f', SpreadsheetApp.BorderStyle.SOLID_THICK);
-    // 守り（だれがどこを編集できるか）は、最後に applyAuth でまとめて付ける
+/** 入力用ファイル1つを作りなおす（rs = その競技の行。keep = 引きつぐ入力 { '日|男女|No': [点A, 点B, 勝ち] }） */
+function buildInput_(ss, sport, rs, keep) {
+  var sh = ss.getSheetByName(S_IN) || ss.insertSheet(S_IN);
+  try { sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) { p.remove(); }); } catch (e) { }
+  sh.clear(); sh.setFrozenRows(1); sh.setTabColor(ACCENT[sport] || '#f59e0b');
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+  if (keep) rs.forEach(function (r) { var k = keep[r[0] + '|' + r[2] + '|' + r[3]]; if (k) { r[C_SA] = k[0]; r[C_SB] = k[1]; r[C_PICK] = k[2]; } });
+  var n = rs.length, all = sh.getRange(1, 1, n + 1, HEAD.length);
+  all.setNumberFormat('@');                                              // 「3-8」が日付にならないように
+  sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff');
+  sh.getRange(2, 1, n, NIN).setValues(rs);
+  all.setFontSize(13).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  try { all.setFontFamily(FONT); } catch (e) { }
+  sh.setRowHeights(1, n + 1, 34);
+  var bg = rs.map(function (r, i) {
+    var lg = /^リーグ/.test(String(r[6])), row = [], slot = Math.floor(i / 2) % 2;       // 男子・女子の2行ごとに、うすく色を変える
+    for (var c = 0; c < NIN; c++) row.push(slot ? PAPER : '#ffffff');
+    row[C_SA] = row[C_SB] = lg ? '#fff3b0' : '#e2e8f0'; row[C_PICK] = lg ? '#e2e8f0' : '#fff3b0';
+    row[C_A] = row[C_B] = '#dbeafe';
+    return row;
   });
-  var lot = sheet_(S_LOT); lot.clear(); lot.setTabColor('#94a3b8');
-  lot.getRange(1, 1, 200, 4).setNumberFormat('@');
-  lot.getRange(1, 1, 3, 4).setValues([['種目', '男女', 'リーグ', 'くじで決めた順（上の順位から、「,」で区切る）'], ['（例）バスケ', '男子', 'A', '3-6,1-1'], ['', '', '', '']]);
-  lot.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff'); lot.getRange(1, 1, 200, 4).setFontSize(12); lot.setColumnWidth(4, 380);
-  var how = sheet_(S_HOW); how.clear(); how.setTabColor('#94a3b8');
-  how.getRange(1, 1, 10, 1).setValues([
-    ['■ 入力する人（体育委員）'], ['自分の競技のシート（「入力_バスケ」「入力_卓球」「入力_ドッジ」）を開く。時間の順に並んでいます'],
-    ['リーグ戦（1日目）: 黄色い 点A・点B に点数を入れる（例 12 と 8）。同点は引き分け。右の「結果（自動）」で確かめる'],
-    ['トーナメント: 黄色い「勝ち（選ぶ）」を押して、勝ったクラスを選ぶ（点数も入れたいときは 点A・点B に）'],
-    ['点数なしの棄権は、リーグでも「勝ち（選ぶ）」で選べます。黄色以外のセルを書きかえようとすると注意が出ます（さわらないでください）'],
-    ['■ 見る人'], ['「リーグ表」… 1日目の星取表と順位　／　「山型」「山型（縦）」… トーナメントの勝ち上がり（横向き・縦向き）　／　「トーナメント」… 試合の一覧　／　「総合」… 総合得点'],
-    ['■ 先生'], ['同じ成績で順位が決まらないリーグは、リーグ表に「くじ」と出ます。くじを引いて「くじ」シートに順番を書くと、2日目の枠が埋まります'],
-    ['表が変わらないときは、上のメニュー「クラスマッチ」→「表を更新する」。だれが入力できるかは「権限」シートで決めます']]);
-  how.setColumnWidth(1, 900); how.getRange(1, 1, 10, 1).setFontSize(13).setWrap(true);
-  authSheet_(rows);
-  recalc();
-  installTrigger_();
-  applyAuth();
-  // シートの並び: 入力 → リーグ表 → 山型 → トーナメント → 総合 → くじ → 使い方
-  var order = inputSheets_(rows).map(function (I) { return I.name; }).concat([S_LG, S_BR, S_BRV, S_TN, S_OV, S_LOT, S_AUTH, S_HOW]);
-  order.forEach(function (nm, i) { var x = ss.getSheetByName(nm); if (x) { ss.setActiveSheet(x); ss.moveActiveSheet(i + 1); } });
-  [S_LG, S_BR, S_BRV, S_TN, S_OV].forEach(function (nm) { var x = ss.getSheetByName(nm); if (x) x.setTabColor('#2563eb'); });
-  var first = ss.getSheetByName(order[0]); if (first) ss.setActiveSheet(first);
+  sh.getRange(2, 1, n, NIN).setBackgrounds(bg);
+  sh.getRange(2, 3, n, 1).setFontColors(rs.map(function (r) { return [r[2] === '男子' ? '#1d4ed8' : r[2] === '女子' ? '#be185d' : INK]; })).setFontWeight('bold');
+  sh.getRange(2, C_A + 1, n, 1).setFontWeight('bold').setFontSize(15); sh.getRange(2, C_B + 1, n, 1).setFontWeight('bold').setFontSize(15);
+  // 点数は 0〜99 の整数だけ（それ以外は入らない）
+  sh.getRange(2, C_SA + 1, n, 2).setNumberFormat('0').setFontSize(16).setFontWeight('bold')
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(0, 99).setAllowInvalid(false).setHelpText('0〜99 の数字を入れてください').build());
+  sh.getRange(2, NIN + 1, n, 1).setFontWeight('bold');
+  sh.hideColumns(2); sh.hideColumns(6);                                  // 種目・会場はこのファイルでは同じなので隠す
+  WIDTH.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.setColumnWidth(C_A + 1, 84); sh.setColumnWidth(C_B + 1, 84); sh.setColumnWidth(C_SA + 1, 60); sh.setColumnWidth(C_SB + 1, 60); sh.setColumnWidth(NIN + 1, 170);
+  for (var i = 1; i < n; i++) if (rs[i][0] !== rs[i - 1][0]) sh.getRange(i + 2, 1, 1, HEAD.length).setBorder(true, null, null, null, null, null, NAVY, SpreadsheetApp.BorderStyle.SOLID_THICK);   // 日の変わり目
+  ss.getSheets().forEach(function (x) { if (x.getName() !== S_IN) { try { ss.deleteSheet(x); } catch (e) { } } });
+  // 黄色い欄（点A・点B・勝ち）だけ開けて、ほかは持ち主（先生）しか書けないようにする
+  var pr = sh.protect().setDescription('黄色い欄だけ入力できます');
+  pr.setUnprotectedRanges([sh.getRange(2, C_SA + 1, n, 2), sh.getRange(2, C_PICK + 1, n, 1)]);
+  try { pr.removeEditors(pr.getEditors()); } catch (e) { }
+  try { if (pr.canDomainEdit()) pr.setDomainEdit(false); } catch (e) { }
+}
+function sortRows_(rows, sport) { return rows.filter(function (r) { return r[1] === sport; }).sort(function (x, y) { return (x[0] - y[0]) || (x[3] - y[3]) || (x[2] < y[2] ? 1 : -1); }); }   // 日 → 試合番号 → 男子・女子
+
+/** いま入っている結果を読む: { 競技: { '日|男女|No': [点A, 点B, 勝ち] } } */
+function readKeep_() {
+  var F = ids_(), keep = {};
+  Object.keys(F.inputs || {}).forEach(function (sp) {
+    var ss = open_(F.inputs[sp]), sh = ss && ss.getSheetByName(S_IN); if (!sh || sh.getLastRow() < 2) return;
+    keep[sp] = {};
+    sh.getRange(2, 1, sh.getLastRow() - 1, NIN).getDisplayValues().forEach(function (r) { if (r[C_SA] !== '' || r[C_SB] !== '' || r[C_PICK] !== '') keep[sp][Number(r[0]) + '|' + r[2] + '|' + Number(r[3])] = [r[C_SA], r[C_SB], r[C_PICK]]; });
+  });
+  return keep;
 }
 
-/** 入力されたら表を更新する。setup が付ける「インストール型トリガー」で動く（管理者の権限で動くので、守られたセルにも書ける） */
+/** 最初の準備（作り直し）。入力用・閲覧用のファイルは、前に作ったものがあればそれを使う（リンクは変わらない） */
+function setup() { build_(false, null); }
+/** 入力用のファイルだけ新しくする（リンクがもれたとき）。結果は引きつぐ */
+function relink() { build_(true, readKeep_()); }
+
+function build_(fresh, keep) {
+  var ss = SpreadsheetApp.getActive(), rows = buildRows(), F = ids_(), sports = sportsList_(rows), title = 'クラスマッチ';
+  F.admin = ss.getId(); F.inputs = F.inputs || {};
+  // 閲覧用
+  VIEW_ = open_(F.view); if (!VIEW_) { VIEW_ = SpreadsheetApp.create(title + ' 結果（見る用）'); F.view = VIEW_.getId(); }
+  // 入力用（競技ごと）
+  var inputs = {}, old = [];
+  sports.forEach(function (sp) {
+    var f = fresh ? null : open_(F.inputs[sp]);
+    if (!f) { if (F.inputs[sp]) old.push(F.inputs[sp]); f = SpreadsheetApp.create(title + ' 入力 ' + sp); }
+    inputs[sp] = f.getId();
+    buildInput_(f, sp, sortRows_(rows, sp), keep ? keep[sp] : null);
+  });
+  Object.keys(F.inputs).forEach(function (sp) { if (!inputs[sp] && old.indexOf(F.inputs[sp]) < 0) old.push(F.inputs[sp]); });
+  F.inputs = inputs; props_().setProperty('FILES', JSON.stringify(F));
+  old.forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { } });       // 古い入力用はごみ箱へ（リンクを止める）
+  // 管理用: 前の版のシートを片づけて、くじ・リンク・使い方だけにする
+  var lot = adm_(S_LOT); if (!fresh) { lot.clear(); }
+  if (lot.getLastRow() < 1) {
+    lot.getRange(1, 1, 200, 4).setNumberFormat('@');
+    lot.getRange(1, 1, 3, 4).setValues([['種目', '男女', 'リーグ', 'くじで決めた順（上の順位から、「,」で区切る）'], ['（例）バスケ', '男子', 'A', '3-6,1-1'], ['', '', '', '']]);
+    lot.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff'); lot.getRange(1, 1, 200, 4).setFontSize(12); lot.setColumnWidth(4, 380);
+  }
+  var how = adm_(S_HOW); how.clear();
+  var txt = [['■ ファイルは5つあります'], ['管理用（これ。先生だけ）／入力用（競技ごとに1つ。その競技の体育委員にだけリンクをわたす）／閲覧用（生徒に見せる）。リンクは「リンク」シートにあります'],
+    ['■ 入力する人（体育委員）'], ['もらったリンクを開く。時間の順に並んでいます。黄色い欄だけ入力できます'],
+    ['リーグ戦（1日目）: 黄色い 点A・点B に点数を入れる（例 12 と 8）。同点は引き分け。右の「結果（自動）」で確かめる'],
+    ['トーナメント: 黄色い「勝ち（選ぶ）」を押して、勝ったクラスを選ぶ（点数も入れたいときは 点A・点B に）。棄権はリーグでも「勝ち（選ぶ）」で選べます'],
+    ['■ 見る人'], ['「リーグ表」「山型」「山型（縦）」「トーナメント」「総合」のほか、「モニター_◯◯」は1画面におさまる出しっぱなし用です（F11 で全画面、表示→ズームで大きさを合わせる）'],
+    ['■ 先生'], ['同じ成績で順位が決まらないリーグは「くじ」と出ます。くじを引いて「くじ」シートに順番を書くと、2日目の枠が埋まります'],
+    ['表が変わらないときは、メニュー「クラスマッチ」→「表を更新する」。入力用のリンクが生徒にもれたら「入力用のリンクを作り直す」']];
+  how.getRange(1, 1, txt.length, 1).setValues(txt).setFontSize(13).setWrap(true); how.setColumnWidth(1, 900);
+  ss.getSheets().forEach(function (x) { if ([S_LOT, S_HOW, S_LINK].indexOf(x.getName()) < 0 && ss.getSheets().length > 1) { try { ss.deleteSheet(x); } catch (e) { } } });
+  recalcCore_();
+  // 閲覧用: いらないシートを消して並べる
+  var order = [S_LG, S_BR, S_BRV, S_TN, S_OV].concat(sports.map(function (sp) { return S_MON + sp; }), [S_MON + '総合']);
+  VIEW_.getSheets().forEach(function (x) { if (order.indexOf(x.getName()) < 0 && VIEW_.getSheets().length > 1) { try { VIEW_.deleteSheet(x); } catch (e) { } } });
+  order.forEach(function (nm, i) { var x = VIEW_.getSheetByName(nm); if (!x) return; x.setTabColor(nm.indexOf(S_MON) === 0 ? '#0f172a' : '#2563eb'); try { VIEW_.setActiveSheet(x); VIEW_.moveActiveSheet(i + 1); } catch (e) { } });
+  // 共有とリンクの一覧
+  var link = adm_(S_LINK); link.clear();
+  var data = [['だれに', 'リンク', '共有', 'メモ']], sv = share_(F.view, false);
+  data.push(['みんな（見るだけ）', VIEW_.getUrl(), sv || '⚠ 自動で共有できませんでした。開いて右上の「共有」から設定してください', '生徒に配ってよいリンク']);
+  sports.forEach(function (sp) { var s = share_(inputs[sp], true); data.push([sp + ' の体育委員（入力）', SpreadsheetApp.openById(inputs[sp]).getUrl(), s || '⚠ 自動で共有できませんでした。開いて右上の「共有」から「編集者」で設定してください', 'この競技の係にだけわたす。生徒全体には見せない']); });
+  order.forEach(function (nm) { if (nm.indexOf(S_MON) === 0) { var x = VIEW_.getSheetByName(nm); if (x) data.push(['教室・廊下の画面（' + nm.replace(S_MON, '') + '）', VIEW_.getUrl() + '#gid=' + x.getSheetId(), sv, '開いたまま出しっぱなしにする。F11 で全画面']); } });
+  link.getRange(1, 1, data.length, 4).setNumberFormat('@').setValues(data).setFontSize(12).setVerticalAlignment('middle').setWrap(true);
+  link.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff');
+  [220, 560, 260, 320].forEach(function (w, i) { link.setColumnWidth(i + 1, w); });
+  [S_LINK, S_LOT, S_HOW].forEach(function (nm, i) { var x = ss.getSheetByName(nm); if (x) { ss.setActiveSheet(x); ss.moveActiveSheet(i + 1); } });
+  ss.setActiveSheet(link);
+  installTrigger_();
+}
+
+/** 入力されたら表を更新する。setup が付ける「インストール型トリガー」で動く（先生の権限で動くので、入力用・閲覧用の両方を読み書きできる） */
 function onEditTrigger(e) {
-  try { var n = e && e.range ? e.range.getSheet().getName() : ''; if (n.indexOf(IN_PREFIX) === 0 || n === S_LOT) recalc(); } catch (err) { }
+  try { var n = e && e.range ? e.range.getSheet().getName() : ''; if (n !== S_IN && n !== S_LOT) return; } catch (err) { }
+  var P = props_(); P.setProperty('DIRTY', String(Date.now()));
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(800)) return;      // いま更新中なら、その更新がもう1回まわってくれる
+  try { for (var k = 0; k < 5; k++) { var t = Date.now(); recalcCore_(); if (Number(P.getProperty('DIRTY') || 0) <= t) break; } } finally { try { lock.releaseLock(); } catch (err) { } }
 }
 function installTrigger_() {
-  var ss = SpreadsheetApp.getActive();
+  var F = ids_();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'onEditTrigger') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('onEditTrigger').forSpreadsheet(ss).onEdit().create();
+  [F.admin].concat(Object.keys(F.inputs || {}).map(function (k) { return F.inputs[k]; })).forEach(function (id) { if (id) ScriptApp.newTrigger('onEditTrigger').forSpreadsheet(id).onEdit().create(); });
 }
 
-// ───────── 権限（だれがどこを編集できるか）─────────
-/** 「権限」シートを用意する（すでにあれば、書いてあるメールアドレスは残す） */
-function authSheet_(rows) {
-  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(S_AUTH), keep = {};
-  if (sh && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) { if (r[0]) keep[r[0]] = r[1]; });
-  sh = sheet_(S_AUTH); sh.clear(); sh.setTabColor('#94a3b8');
-  var data = [['役割', 'メールアドレス（複数は「,」で区切る）', 'できること'], ['管理者', keep['管理者'] || '', '全部（このファイルを作った人は、書かなくても管理者です）']];
-  inputSheets_(rows).forEach(function (I) { data.push([I.name, keep[I.name] || '', I.sport + ' の結果入力だけ（黄色い欄）。空なら、編集できる人ならだれでも入力できます']); });
-  data.push(['参加者（見るだけ）', '', '右上の「共有」で「閲覧者」として共有する（リンクを知っている全員を閲覧者にしてもよい）']);
-  data.push(['', '', 'メールアドレスを書きかえたら、メニュー「クラスマッチ」→「権限を反映する」を押す']);
-  sh.getRange(1, 1, data.length, 3).setNumberFormat('@').setValues(data).setFontSize(12).setVerticalAlignment('middle').setWrap(true);
-  sh.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
-  sh.getRange(2, 2, data.length - 3, 1).setBackground('#fff3b0');
-  sh.setColumnWidth(1, 150); sh.setColumnWidth(2, 420); sh.setColumnWidth(3, 520);
-}
-function emails_(v) { return String(v || '').split(/[,、\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /@/.test(x); }); }
-
-/** 権限を反映する: 管理者＝全部／体育委員＝自分の競技の黄色い欄だけ／そのほか＝見るだけ */
-function applyAuth() {
-  var ss = SpreadsheetApp.getActive(), au = ss.getSheetByName(S_AUTH), map = {};
-  if (au && au.getLastRow() >= 2) au.getRange(2, 1, au.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) { if (r[0]) map[r[0]] = emails_(r[1]); });
-  var admins = map['管理者'] || [], everyone = admins.slice();
-  Object.keys(map).forEach(function (k) { if (k.indexOf(IN_PREFIX) === 0) everyone = everyone.concat(map[k]); });
-  if (everyone.length) { try { ss.addEditors(everyone); } catch (e) { } }           // 入力する人は「編集者」として共有しておく必要がある
-  function lock(pr, who) {                                                         // この保護を編集できる人を「管理者＋who」だけにする
-    try { pr.removeEditors(pr.getEditors()); } catch (e) { }
-    try { if (pr.canDomainEdit()) pr.setDomainEdit(false); } catch (e) { }
-    var list = admins.concat(who || []); if (list.length) { try { pr.addEditors(list); } catch (e) { } }
-  }
-  ss.getSheets().forEach(function (sh) {
-    var P = SpreadsheetApp.ProtectionType;
-    try { sh.getProtections(P.SHEET).forEach(function (p) { p.remove(); }); sh.getProtections(P.RANGE).forEach(function (p) { p.remove(); }); } catch (e) { }
-    var name = sh.getName(), pr = sh.protect().setDescription('管理者だけが編集できます');
-    if (name.indexOf(IN_PREFIX) === 0) {
-      var n = Math.max(1, sh.getLastRow() - 1), inScore = sh.getRange(2, C_SA + 1, n, 2), inPick = sh.getRange(2, C_PICK + 1, n, 1);
-      pr.setUnprotectedRanges([inScore, inPick]);                                  // 黄色い欄だけ開ける
-      var who = map[name] || [];
-      if (who.length) [inScore, inPick].forEach(function (rg) { lock(rg.protect().setDescription(name + ' の担当だけが入力できます'), who); });   // 担当が決まっていれば、その人だけ
-    }
-    lock(pr, []);
-  });
-}
-
+/** メニューの「表を更新する」 */
 function recalc() {
-  var lock = null; try { lock = LockService.getDocumentLock(); lock.waitLock(20000); } catch (e) { lock = null; }
-  try {
-    var ss = SpreadsheetApp.getActive(), rows = [], src = [];     // src[i] = { sh, row }（どのシートの何行目か）
-    ss.getSheets().forEach(function (sh) {
-      if (sh.getName().indexOf(IN_PREFIX) !== 0) return;
-      var last = sh.getLastRow(); if (last < 2) return;
-      sh.getRange(2, 1, last - 1, NIN).getDisplayValues().forEach(function (r, i) {
-        r[0] = Number(r[0]); r[3] = Number(r[3]); rows.push(r); src.push({ sh: sh, row: i });
-      });
-    });
-    if (!rows.length) return;
-    var lots = {}, ls = sheet_(S_LOT), ll = ls.getLastRow();
-    if (ll >= 2) ls.getRange(2, 1, ll - 1, 4).getDisplayValues().forEach(function (r) {
-      if (!r[0] || !r[3] || String(r[0]).indexOf('（例）') === 0) return;
-      lots[lkey(r[0]) + '|' + r[1] + '|' + r[2]] = String(r[3]).split(/[,、\s]+/).filter(String);
-    });
-    var out = compute(rows, lots);
-    var nameA = rows.map(function (r) { return r[C_A]; }), nameB = rows.map(function (r) { return r[C_B]; }), ready = rows.map(function (r) { return /^リーグ/.test(String(r[6])); });
-    out.names.forEach(function (n) { nameA[n.row] = n.a; nameB[n.row] = n.b; ready[n.row] = n.ready; });
-    // シートごとに書きもどす: クラス名、「勝ち」の選択肢、結果（自動）
-    var by = {};
-    src.forEach(function (x, i) { var k = x.sh.getName(); (by[k] = by[k] || { sh: x.sh, idx: [] }).idx.push(i); });
-    Object.keys(by).forEach(function (k) {
-      var sh = by[k].sh, idx = by[k].idx, n = idx.length;
-      sh.getRange(2, C_A + 1, n, 1).setValues(idx.map(function (i) { return [nameA[i]]; }));
-      sh.getRange(2, C_B + 1, n, 1).setValues(idx.map(function (i) { return [nameB[i]]; }));
-      sh.getRange(2, C_PICK + 1, n, 1).setDataValidations(idx.map(function (i) {
-        if (!ready[i]) return [null];
-        var list = [nameA[i] + ' の勝ち', nameB[i] + ' の勝ち']; if (/^リーグ/.test(String(rows[i][6]))) list.push('引き分け');
-        return [SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).build()];
-      }));
-      var res = idx.map(function (i) { return [out.results[i] || '']; });
-      sh.getRange(2, NIN + 1, n, 1).setValues(res)
-        .setBackgrounds(res.map(function (x) { return [!x[0] ? null : /^⚠/.test(x[0]) ? '#fecaca' : x[0] === '引き分け' ? '#fef9c3' : '#dcfce7']; }))
-        .setFontColors(res.map(function (x) { return [/^⚠/.test(x[0]) ? '#b91c1c' : '#14532d']; }));
-    });
-    writeLeagues_(out); writeTours_(out); writeOverall_(out); writeBrackets_(out); writeBracketsV_(out);
-  } finally { if (lock) { try { lock.releaseLock(); } catch (e) { } } }
+  var lock = LockService.getScriptLock(); try { lock.waitLock(30000); } catch (e) { return; }
+  try { recalcCore_(); } finally { try { lock.releaseLock(); } catch (e) { } }
+}
+function recalcCore_() {
+  var F = ids_(), rows = [], src = [];     // src[i] = { sp, row }（どの競技のファイルの何行目か）
+  var shs = {};
+  Object.keys(F.inputs || {}).forEach(function (sp) {
+    var ss = open_(F.inputs[sp]), sh = ss && ss.getSheetByName(S_IN); if (!sh) return;
+    var last = sh.getLastRow(); if (last < 2) return;
+    shs[sp] = sh;
+    sh.getRange(2, 1, last - 1, NIN).getDisplayValues().forEach(function (r, i) { r[0] = Number(r[0]); r[3] = Number(r[3]); rows.push(r); src.push({ sp: sp, row: i }); });
+  });
+  if (!rows.length) return;
+  var lots = {}, ls = adm_(S_LOT), ll = ls.getLastRow();
+  if (ll >= 2) ls.getRange(2, 1, ll - 1, 4).getDisplayValues().forEach(function (r) {
+    if (!r[0] || !r[3] || String(r[0]).indexOf('（例）') === 0) return;
+    lots[lkey(r[0]) + '|' + r[1] + '|' + r[2]] = String(r[3]).split(/[,、\s]+/).filter(String);
+  });
+  var out = compute(rows, lots);
+  var nameA = rows.map(function (r) { return r[C_A]; }), nameB = rows.map(function (r) { return r[C_B]; }), ready = rows.map(function (r) { return /^リーグ/.test(String(r[6])); });
+  out.names.forEach(function (n) { nameA[n.row] = n.a; nameB[n.row] = n.b; ready[n.row] = n.ready; });
+  // 入力用ファイルに書きもどす: クラス名、「勝ち」の選択肢、結果（自動）
+  var by = {};
+  src.forEach(function (x, i) { (by[x.sp] = by[x.sp] || []).push(i); });
+  Object.keys(by).forEach(function (sp) {
+    var sh = shs[sp], idx = by[sp], n = idx.length;
+    sh.getRange(2, C_A + 1, n, 1).setValues(idx.map(function (i) { return [nameA[i]]; }));
+    sh.getRange(2, C_B + 1, n, 1).setValues(idx.map(function (i) { return [nameB[i]]; }));
+    sh.getRange(2, C_PICK + 1, n, 1).setDataValidations(idx.map(function (i) {
+      if (!ready[i]) return [null];
+      var list = [nameA[i] + ' の勝ち', nameB[i] + ' の勝ち']; if (/^リーグ/.test(String(rows[i][6]))) list.push('引き分け');
+      return [SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).build()];
+    }));
+    var res = idx.map(function (i) { return [out.results[i] || '']; });
+    sh.getRange(2, NIN + 1, n, 1).setValues(res)
+      .setBackgrounds(res.map(function (x) { return [!x[0] ? null : /^⚠/.test(x[0]) ? '#fecaca' : x[0] === '引き分け' ? '#fef9c3' : '#dcfce7']; }))
+      .setFontColors(res.map(function (x) { return [/^⚠/.test(x[0]) ? '#b91c1c' : '#14532d']; }));
+  });
+  // 閲覧用ファイルの表
+  VIEW_ = VIEW_ || open_(F.view);
+  writeLeagues_(out); writeTours_(out); writeOverall_(out); writeBrackets_(out); writeBracketsV_(out);
+  var stamp = ''; try { stamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'H:mm'); } catch (e) { }
+  sportsList_(rows).forEach(function (sp) { paint_(sheet_(S_MON + sp), monitorPlan(out, sp, stamp)); });
+  paint_(sheet_(S_MON + '総合'), overallPlan(out, stamp));
+  [S_LG, S_TN, S_OV, S_BR, S_BRV].forEach(function (nm) { try { var x = sheet_(nm); if (x.getLastRow() && x.getLastColumn()) x.getRange(1, 1, x.getLastRow(), x.getLastColumn()).setFontFamily(FONT); } catch (e) { } });
+}
+
+/** board_ で作った配置をシートに描く */
+function paint_(sh, P) {
+  sh.clear(); sh.setHiddenGridlines(true);
+  try { sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart(); } catch (e) { }
+  if (!P.rows) return;
+  var v = [], bg = [], fc = [], wt = [], sz = [], al = [], boxes = [];
+  for (var r = 0; r < P.rows; r++) { v.push([]); bg.push([]); fc.push([]); wt.push([]); sz.push([]); al.push([]); for (var c = 0; c < P.cols; c++) { v[r].push(''); bg[r].push('#ffffff'); fc[r].push(INK); wt[r].push('normal'); sz[r].push(12); al[r].push('center'); } }
+  P.cells.forEach(function (x) {
+    v[x.r][x.c] = x.v; fc[x.r][x.c] = x.fc || INK; wt[x.r][x.c] = x.b ? 'bold' : 'normal'; sz[x.r][x.c] = x.sz || 12; al[x.r][x.c] = x.al || 'center';
+    for (var k = 0; k < x.cs; k++) bg[x.r][x.c + k] = x.bg || '#ffffff';
+    if (x.box) boxes.push(colA1_(x.c) + (x.r + 1) + ':' + colA1_(x.c + x.cs - 1) + (x.r + 1));
+  });
+  var rg = sh.getRange(1, 1, P.rows, P.cols);
+  rg.setNumberFormat('@'); rg.setValues(v);
+  rg.setBackgrounds(bg).setFontColors(fc).setFontWeights(wt).setFontSizes(sz).setHorizontalAlignments(al).setVerticalAlignment('middle');
+  try { rg.setFontFamily(FONT); } catch (e) { }
+  P.cells.forEach(function (x) { if (x.cs > 1) sh.getRange(x.r + 1, x.c + 1, 1, x.cs).merge(); });
+  if (boxes.length) sh.getRangeList(boxes).setBorder(true, true, true, true, null, null, LINE, SpreadsheetApp.BorderStyle.SOLID);
+  P.widths.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  P.heights.forEach(function (h, i) { sh.setRowHeight(i + 1, h); });
 }
 
 function grid_(name, data, bgs) {
@@ -514,7 +681,7 @@ function writeLeagues_(out) {
   if (boxes.length) sh.getRangeList(boxes).setBorder(true, true, true, true, true, true, '#94a3b8', SpreadsheetApp.BorderStyle.SOLID);
   [80, 92, 92, 92, 92, 44, 44, 44, 60, 60, 66, 84].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.setRowHeights(1, vals.length, 32);
-  titles.forEach(function (r) { sh.getRange(r, 1, 1, W).merge().setBackground('#1e3a5f').setFontColor('#ffffff').setFontWeight('bold').setFontSize(15).setHorizontalAlignment('left'); sh.setRowHeight(r, 38); });
+  titles.forEach(function (r) { var sp = String(vals[r - 1][0]).replace(/^【1日目 /, '').split(' ')[0]; sh.getRange(r, 1, 1, W).merge().setBackground(ACCENT[sp] || '#1e3a5f').setFontColor('#ffffff').setFontWeight('bold').setFontSize(15).setHorizontalAlignment('left'); sh.setRowHeight(r, 38); });
 }
 
 function writeTours_(out) {
@@ -657,4 +824,4 @@ function writeOverall_(out) {
   sh.setRowHeights(1, n, 30); sh.setRowHeight(1, 40); sh.setFrozenRows(3);
 }
 
-if (typeof module !== 'undefined') module.exports = { bracketLayoutV: bracketLayoutV, bracketLayout: bracketLayout, bracketPlan: bracketPlan, buildRows: buildRows, compute: compute, standings: standings, resultOf: resultOf, DAY2: DAY2, DODGE_T: DODGE_T };
+if (typeof module !== 'undefined') module.exports = { monitorPlan: monitorPlan, overallPlan: overallPlan, bracketLayoutV: bracketLayoutV, bracketLayout: bracketLayout, bracketPlan: bracketPlan, buildRows: buildRows, compute: compute, standings: standings, resultOf: resultOf, DAY2: DAY2, DODGE_T: DODGE_T };
